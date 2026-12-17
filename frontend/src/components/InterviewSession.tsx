@@ -96,6 +96,9 @@ export default function InterviewSessionComponent({
 
   const stopReadAloud = useCallback(() => {
     if (audioElementRef.current) {
+      // Detach handlers first: clearing src fires an error event, which would show a false failure.
+      audioElementRef.current.onended = null;
+      audioElementRef.current.onerror = null;
       audioElementRef.current.pause();
       audioElementRef.current.src = '';
       audioElementRef.current = null;
