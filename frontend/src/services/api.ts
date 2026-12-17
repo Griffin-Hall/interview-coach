@@ -8,7 +8,8 @@ import type {
   SpeechVoicesResponse,
   GenerateCustomQuestionsRequest,
   GenerateCustomQuestionsResponse,
-  CategoryInfo
+  CategoryInfo,
+  ImproveAnswerResponse
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
@@ -68,12 +69,13 @@ export const generateSpeechAudio = async (data: GenerateSpeechRequest): Promise<
       if (typeof contentType === 'string' && contentType.includes('application/json')) {
         const bodyText = await error.response.data.text();
 
+        let message = 'Failed to generate speech audio.';
         try {
-          const parsed = JSON.parse(bodyText) as { error?: string };
-          throw new Error(parsed.error || 'Failed to generate speech audio.');
+          message = (JSON.parse(bodyText) as { error?: string }).error || message;
         } catch {
-          throw new Error('Failed to generate speech audio.');
+          // Not JSON; keep the generic message.
         }
+        throw new Error(message);
       }
     }
 
@@ -93,3 +95,25 @@ export const analyzeAnswer = async (data: AnalyzeRequest): Promise<AnalyzeRespon
 };
 
 export default api;
+
+/** Pulls the server's error message out of a failed request. */
+export const apiErrorMessage = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError(error)) {
+    const message = (error.response?.data as { error?: string } | undefined)?.error;
+    if (message) return message;
+  }
+  return fallback;
+};
+
+export const improveAnswer = async (data: { question: string; answer: string }): Promise<ImproveAnswerResponse> => {
+  const response = await api.post('/improve-answer', data);
+  return response.data as ImproveAnswerResponse;
+};
+
+/** Server-side speech-to-text, for browsers without built-in speech recognition. */
+export const transcribeAudio = async (audio: Blob): Promise<string> => {
+  const response = await api.post('/transcribe', audio, {
+    headers: { 'Content-Type': audio.type.split(';')[0] || 'audio/webm' }
+  });
+  return (response.data as { text: string }).text;
+};

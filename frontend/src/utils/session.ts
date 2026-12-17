@@ -165,7 +165,7 @@ export function buildSessionMarkdown(session: InterviewSession): string {
   session.exchanges.forEach((exchange, index) => {
     lines.push(
       typeof exchange.overall === 'number'
-        ? `## Question ${index + 1} (${exchange.overall}/100)`
+        ? `## Question ${index + 1} (${typeof exchange.previousOverall === 'number' ? `${exchange.previousOverall} → ` : ''}${exchange.overall}/100)`
         : `## Question ${index + 1}`
     );
     lines.push('');
@@ -184,6 +184,18 @@ export function buildSessionMarkdown(session: InterviewSession): string {
       lines.push(`- ${gap}`);
     });
     lines.push('');
+    if (exchange.delivery) {
+      const { words, seconds, wpm, fillerTotal } = exchange.delivery;
+      lines.push(
+        `**Delivery:** ${words} words, ${formatDuration(seconds)}${wpm === null ? '' : `, ${wpm} wpm`}, ${fillerTotal} filler words`
+      );
+      lines.push('');
+    }
+    if (exchange.improvedAnswer) {
+      lines.push('**Stronger version:**');
+      lines.push(exchange.improvedAnswer);
+      lines.push('');
+    }
     lines.push(`**Follow-up:** ${exchange.aiFollowUp}`);
     lines.push('');
   });

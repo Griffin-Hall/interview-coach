@@ -90,6 +90,31 @@ export interface QAExchange {
   /** Missing on sessions saved before scoring existed. */
   scores?: AnswerScores;
   overall?: number;
+  /** 2+ when the candidate retried the same question. */
+  attempt?: number;
+  /** Score of the previous attempt at this question, for before/after. */
+  previousOverall?: number;
+  previousScores?: AnswerScores;
+  /** AI rewrite of this answer, if the candidate asked for one. */
+  improvedAnswer?: string;
+  delivery?: DeliveryStats;
+}
+
+/** Counted from the answer text and timing; no AI involved. */
+export interface DeliveryStats {
+  words: number;
+  /** Seconds from first input to submit. */
+  seconds: number;
+  /** Words per minute, only for spoken answers. */
+  wpm: number | null;
+  spoken: boolean;
+  fillerTotal: number;
+  fillers: Record<string, number>;
+}
+
+export interface ImproveAnswerResponse {
+  improvedAnswer: string;
+  changes: string[];
 }
 
 export interface InterviewSession {

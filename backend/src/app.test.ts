@@ -72,6 +72,7 @@ beforeEach(() => {
   delete process.env.OPENAI_API_KEY;
   delete process.env.AI_DAILY_LIMIT;
   delete process.env.TTS_DAILY_LIMIT;
+  delete process.env.TRANSCRIBE_DAILY_LIMIT;
 });
 
 describe('removed endpoints', () => {
@@ -174,5 +175,65 @@ describe('rate limits', () => {
       last = (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).status;
     }
     assert.equal(last, 429);
+  });
+});
+
+/** Fake OpenAI that answers with a fixed JSON body, for non-analysis endpoints. */
+function fakeOpenAIRaw(body: unknown) {
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).startsWith('https://api.openai.com')) {
+      openAICalls++;
+      return new Response(JSON.stringify(body), { status: 200 });
+    }
+    return realFetch(input, init);
+  }) as typeof fetch;
+}
+
+describe('stronger answer', () => {
+  test('returns the rewritten answer and what changed', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    const content = JSON.stringify({ improvedAnswer: 'A stronger answer.', changes: ['Added a result.', 'Clearer order.'] });
+    fakeOpenAIRaw({ choices: [{ message: { content } }] });
+    const res = await post('/api/improve-answer', { question: QUESTION, answer: WEAK_ANSWER });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { improvedAnswer: string; changes: string[] };
+    assert.equal(body.improvedAnswer, 'A stronger answer.');
+    assert.equal(body.changes.length, 2);
+  });
+
+  test('says so plainly when the AI is not configured or the daily cap is used up', async () => {
+    assert.equal((await post('/api/improve-answer', { question: QUESTION, answer: WEAK_ANSWER })).status, 503);
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.AI_DAILY_LIMIT = '0';
+    fakeOpenAIRaw({});
+    assert.equal((await post('/api/improve-answer', { question: QUESTION, answer: WEAK_ANSWER })).status, 429);
+    assert.equal(openAICalls, 0);
+  });
+});
+
+describe('transcription', () => {
+  const sendAudio = (bytes: Uint8Array, type = 'audio/webm') =>
+    realFetch(`${base}/api/transcribe`, { method: 'POST', headers: { 'Content-Type': type }, body: bytes });
+
+  test('turns a recording into text', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    fakeOpenAIRaw({ text: ' I fixed the import template. ' });
+    const res = await sendAudio(new Uint8Array([1, 2, 3, 4]));
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { text: 'I fixed the import template.' });
+  });
+
+  test('rejects non-audio and oversized uploads before calling OpenAI', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    fakeOpenAIRaw({ text: 'x' });
+    assert.equal((await sendAudio(new Uint8Array([1]), 'application/json')).status, 400);
+    assert.equal((await sendAudio(new Uint8Array(7 * 1024 * 1024))).status, 413);
+    assert.equal(openAICalls, 0);
+  });
+
+  test('returns 429 once the daily transcription cap is used up', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.TRANSCRIBE_DAILY_LIMIT = '0';
+    assert.equal((await sendAudio(new Uint8Array([1, 2]))).status, 429);
   });
 });

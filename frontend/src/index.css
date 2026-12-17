@@ -1649,6 +1649,305 @@ select {
 }
 
 /* ---------------------------------------------------------------------------
+   Practice tools: hands-free, timer, retry, delivery, stronger answer
+--------------------------------------------------------------------------- */
+.hands-free-toggle {
+  border-color: var(--line);
+  color: var(--fg);
+  background: transparent;
+}
+
+.hands-free-toggle:hover {
+  background: var(--sunk);
+}
+
+.switch {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--rule);
+  transition: background-color 200ms var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--on-ground);
+  transition: transform 200ms var(--ease-out);
+}
+
+.hands-free-toggle.is-on {
+  border-color: var(--signal);
+}
+
+.hands-free-toggle.is-on .switch {
+  background: var(--signal);
+}
+
+.hands-free-toggle.is-on .switch::after {
+  transform: translateX(12px);
+  background: var(--signal-ink);
+}
+
+.attempt-note {
+  color: var(--fg);
+}
+
+.answer-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.answer-timer {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.answer-timer span {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+.answer-timer.is-over,
+.delivery-stats .is-over {
+  color: var(--low-fg);
+}
+
+.retry-compare {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.retry-compare-total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.retry-before {
+  font-size: 22px;
+  color: var(--fg-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.retry-arrow {
+  color: var(--fg-muted);
+}
+
+.retry-after {
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.retry-delta {
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.retry-criteria {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.is-up {
+  color: var(--good-fg);
+}
+
+.is-down {
+  color: var(--low-fg);
+}
+
+.delivery-card {
+  display: grid;
+  gap: 8px;
+}
+
+.delivery-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.delivery-stats div {
+  padding: 10px 12px;
+}
+
+.delivery-stats div + div {
+  border-left: 1px solid var(--line);
+}
+
+.delivery-stats dt {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.delivery-stats dd {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stronger-answer {
+  justify-items: start;
+}
+
+.stronger-answer .slip-answer {
+  justify-self: stretch;
+}
+
+.feedback-actions .button-primary {
+  margin-left: auto;
+}
+
+/* Progress chart (single series on card stock) */
+.progress-chart {
+  display: grid;
+  gap: 14px;
+}
+
+.progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.progress-head h3 {
+  font-size: 20px;
+}
+
+.progress-plot {
+  position: relative;
+}
+
+.progress-plot svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.chart-grid {
+  stroke: var(--card-rule);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--card-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.chart-reference {
+  stroke: var(--card-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.chart-line {
+  fill: none;
+  stroke: #d2440f;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-dot {
+  fill: #d2440f;
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.chart-label {
+  fill: var(--card-ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chart-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.chart-hit:focus-visible {
+  outline: none;
+  fill: rgb(20 24 29 / 0.05);
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  transform: translate(-50%, calc(-100% - 14px));
+  background: var(--card-ink);
+  color: var(--on-ground);
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-lift);
+}
+
+.chart-tooltip strong {
+  font-family: var(--mono);
+}
+
+.criteria-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.criteria-progress dt {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.criteria-progress dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.criteria-progress dd span {
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------------
    Motion: the badge settles on its lanyard once; holes punch as you answer.
 --------------------------------------------------------------------------- */
 .fade-in {
@@ -1843,6 +2142,19 @@ select {
     grid-template-columns: 1fr;
   }
 
+  .delivery-stats,
+  .criteria-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .delivery-stats div:nth-child(3) {
+    border-left: 0;
+  }
+
+  .delivery-stats div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
   .metric-card + .metric-card {
     border-left: 0;
     border-top: 1px solid var(--rule);
@@ -1861,5 +2173,60 @@ select {
   .interview-toolbar .action-row,
   .summary-header .action-row {
     width: 100%;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Print / Save as PDF: the summary on white paper, no chrome.
+--------------------------------------------------------------------------- */
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    --fg: #000;
+    --fg-muted: #444;
+    --on-ground: #000;
+    --on-ground-muted: #333;
+    --line: #ccc;
+    --rule: #ccc;
+  }
+
+  html,
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .app-header,
+  .app-footer,
+  .skip-link,
+  .action-row,
+  .inline-feedback {
+    display: none !important;
+  }
+
+  .layout-frame {
+    max-width: none;
+    padding: 0;
+  }
+
+  .panel,
+  .metric-card {
+    background: #fff;
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+
+  .summary-item,
+  .summary-score-panel {
+    break-inside: avoid;
+  }
+
+  .fade-in,
+  .slide-up,
+  .score-fill {
+    animation: none !important;
   }
 }

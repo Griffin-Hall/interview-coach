@@ -5,6 +5,7 @@ import {
   interviewTypeLongLabels,
   scoreTone
 } from '../utils/session';
+import ProgressChart from './ProgressChart';
 
 interface HistoryViewProps {
   sessions: InterviewSession[];
@@ -53,6 +54,10 @@ export default function HistoryView({
           <p>Finished interviews appear here, with their scores, so you can track your progress.</p>
         </article>
       ) : (
+        <>
+        <article className="panel">
+          <ProgressChart sessions={sessions} />
+        </article>
         <div className="history-list">
           {sessions.map((session) => (
             <article key={session.id} className="panel history-item" data-track={session.type}>
@@ -85,6 +90,7 @@ export default function HistoryView({
             </article>
           ))}
         </div>
+        </>
       )}
     </section>
   );

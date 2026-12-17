@@ -3,13 +3,17 @@
  * reset on restart; that's fine for a single small instance. Counters roll over
  * at midnight UTC.
  */
-type Bucket = 'text' | 'speech';
+type Bucket = 'text' | 'speech' | 'transcribe';
 
-const DEFAULT_LIMITS: Record<Bucket, number> = { text: 300, speech: 100 };
-const ENV_KEYS: Record<Bucket, string> = { text: 'AI_DAILY_LIMIT', speech: 'TTS_DAILY_LIMIT' };
+const DEFAULT_LIMITS: Record<Bucket, number> = { text: 300, speech: 100, transcribe: 100 };
+const ENV_KEYS: Record<Bucket, string> = {
+  text: 'AI_DAILY_LIMIT',
+  speech: 'TTS_DAILY_LIMIT',
+  transcribe: 'TRANSCRIBE_DAILY_LIMIT'
+};
 
 let day = '';
-const used: Record<Bucket, number> = { text: 0, speech: 0 };
+const used: Record<Bucket, number> = { text: 0, speech: 0, transcribe: 0 };
 
 function limitFor(bucket: Bucket): number {
   const raw = Number(process.env[ENV_KEYS[bucket]]);
@@ -23,6 +27,7 @@ export function consumeAICall(bucket: Bucket): boolean {
     day = today;
     used.text = 0;
     used.speech = 0;
+    used.transcribe = 0;
   }
   if (used[bucket] >= limitFor(bucket)) return false;
   used[bucket] += 1;
@@ -34,4 +39,5 @@ export function resetAIBudget(): void {
   day = '';
   used.text = 0;
   used.speech = 0;
+  used.transcribe = 0;
 }

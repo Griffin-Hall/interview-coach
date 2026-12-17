@@ -4,11 +4,15 @@ import cors, { CorsOptions } from 'cors';
 import questionsRouter from './routes/questions';
 import analysisRouter from './routes/analysis';
 import speechRouter from './routes/speech';
+import improveRouter from './routes/improve';
+import transcribeRouter from './routes/transcribe';
 import {
   analysisLimiter,
   customQuestionsLimiter,
   generalLimiter,
-  speechLimiter
+  improveLimiter,
+  speechLimiter,
+  transcribeLimiter
 } from './middleware/rateLimits';
 
 /** Builds the Express app. Kept separate from listen() so tests can import it. */
@@ -85,6 +89,8 @@ export function createApp() {
   app.use('/api/analyze-answer', analysisLimiter, analysisRouter);
   app.post('/api/speech', speechLimiter);
   app.use('/api/speech', speechRouter);
+  app.use('/api/improve-answer', improveLimiter, improveRouter);
+  app.use('/api/transcribe', transcribeLimiter, transcribeRouter);
 
   // 404 handler
   app.use((_req: Request, res: Response) => {

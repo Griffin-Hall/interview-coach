@@ -1,0 +1,18 @@
+name: Keep API awake
+
+# Render's free tier sleeps after 15 idle minutes, which makes a first visit wait ~50s.
+# Ping every 10 minutes during North American working hours only (13:00-01:00 UTC):
+# about 370 hours a month, leaving room in the 750 free hours shared with other services.
+on:
+  schedule:
+    - cron: '*/10 13-23 * * *'
+    - cron: '*/10 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping health endpoint
+        run: curl --silent --show-error --fail --max-time 90 https://interview-coach-cbem.onrender.com/api/health

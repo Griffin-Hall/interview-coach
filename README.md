@@ -101,9 +101,9 @@ App URL: `http://localhost:5173`
 - If OpenAI fails, or the daily cap is reached, the backend falls back to built-in rule-based coaching and scoring.
 
 ## Cost Safeguards
-- Per-visitor rate limits: 30 analyses, 8 custom question sets and 30 read-alouds per 10 minutes, plus 120 API requests a minute overall.
-- Daily caps on OpenAI calls: `AI_DAILY_LIMIT` (analysis + custom questions, default 300) and `TTS_DAILY_LIMIT` (read-aloud, default 100). Caps reset at midnight UTC and on restart.
-- Length limits: answers 4,000 characters, questions 600, job descriptions 8,000; request bodies 64 KB.
+- Per-visitor rate limits: 30 analyses, 8 custom question sets, 30 read-alouds, 15 stronger answers and 20 transcriptions per 10 minutes, plus 120 API requests a minute overall.
+- Daily caps on OpenAI calls: `AI_DAILY_LIMIT` (analysis, custom questions and stronger answers, default 300), `TTS_DAILY_LIMIT` (read-aloud, default 100) and `TRANSCRIBE_DAILY_LIMIT` (voice transcription, default 100). Caps reset at midnight UTC and on restart.
+- Length limits: answers 4,000 characters, questions 600, job descriptions 8,000; JSON bodies 64 KB; audio uploads 6 MB (recordings stop at 4 minutes).
 
 ## Questions
 - 20 questions per track (60 in total) in `backend/src/data/questions.ts`.
@@ -117,6 +117,8 @@ App URL: `http://localhost:5173`
 - `POST /api/analyze-answer`
 - `GET /api/speech/voices`
 - `POST /api/speech`
+- `POST /api/improve-answer` (rewrite an answer; placeholders instead of invented facts)
+- `POST /api/transcribe` (audio body; used for voice input in browsers without speech recognition)
 
 Interview history is saved in the browser (localStorage), not on the server.
 
@@ -156,4 +158,5 @@ Frontend:
 npm run dev
 npm run build
 npm run preview
+npm run test:e2e   # Playwright: real frontend + backend, built-in scoring (no OpenAI key needed)
 ```

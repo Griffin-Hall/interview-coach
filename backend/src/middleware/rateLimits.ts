@@ -38,3 +38,21 @@ export const speechLimiter = rateLimit({
   legacyHeaders: false,
   message: tooMany('read-aloud')
 });
+
+/** "Show me a stronger answer": one text call per click. */
+export const improveLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: tooMany('stronger-answer')
+});
+
+/** Server-side transcription for browsers without built-in speech recognition. */
+export const transcribeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: tooMany('transcription')
+});

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { InterviewSession } from '../types';
 import ScoreBreakdown from './ScoreBreakdown';
+import DeliveryCard from './DeliveryCard';
 import {
   buildSessionMarkdown,
   calculateSessionRunStats,
@@ -74,6 +75,9 @@ export default function SessionSummary({
           <button type="button" className="button button-secondary" onClick={handleCopySummary}>
             Copy as Markdown
           </button>
+          <button type="button" className="button button-secondary" onClick={() => window.print()}>
+            Save as PDF
+          </button>
           <button type="button" className="button button-primary" onClick={onNewInterview}>
             New interview
           </button>
@@ -142,9 +146,13 @@ export default function SessionSummary({
             <article key={`${exchange.questionId}_${index}`} className="panel summary-item">
               <header className="summary-item-header">
                 <div className="summary-item-title-row">
-                  <p className="summary-label">Question {index + 1}</p>
+                  <p className="summary-label">
+                    Question {index + 1}
+                    {exchange.attempt ? ` · attempt ${exchange.attempt}` : ''}
+                  </p>
                   {typeof exchange.overall === 'number' ? (
                     <span className={`question-score score-tag-${scoreTone(exchange.overall)}`}>
+                      {typeof exchange.previousOverall === 'number' ? `${exchange.previousOverall} → ` : ''}
                       {exchange.overall}/100
                     </span>
                   ) : null}
@@ -176,6 +184,15 @@ export default function SessionSummary({
                   </ul>
                 </div>
               </section>
+
+              {exchange.delivery ? <DeliveryCard delivery={exchange.delivery} /> : null}
+
+              {exchange.improvedAnswer ? (
+                <section className="summary-answer-block">
+                  <p className="summary-label">Stronger version</p>
+                  <p className="summary-answer-text">{exchange.improvedAnswer}</p>
+                </section>
+              ) : null}
 
               <section className="summary-followup">
                 <p className="summary-label">Follow-up question</p>

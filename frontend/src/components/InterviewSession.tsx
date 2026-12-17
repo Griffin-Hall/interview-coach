@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import type {
   AnalyzeResponse,
+  AnswerScores,
+  DeliveryStats,
+  ImproveAnswerResponse,
   InterviewType,
   QAExchange,
   Question,
@@ -10,13 +13,33 @@ import type {
 } from '../types';
 import {
   analyzeAnswer,
+  apiErrorMessage,
   fetchQuestions,
+  improveAnswer,
   fetchSpeechVoices,
   generateSpeechAudio
 } from '../services/api';
 import { formatDuration, interviewTypeLongLabels } from '../utils/session';
 import FeedbackPanel from './FeedbackPanel';
-import QuestionView from './QuestionView';
+import QuestionView, { type AnswerTiming } from './QuestionView';
+import { deliveryStats } from '../utils/delivery';
+
+const HANDS_FREE_KEY = 'interview-coach:hands-free';
+
+interface RetryBaseline {
+  overall: number;
+  scores: AnswerScores;
+  /** The attempt number of the answer about to be given. */
+  attempt: number;
+}
+
+const readHandsFree = () => {
+  try {
+    return window.localStorage.getItem(HANDS_FREE_KEY) === 'on';
+  } catch {
+    return false;
+  }
+};
 
 export interface InterviewSessionResult {
   exchanges: QAExchange[];
@@ -86,6 +109,14 @@ export default function InterviewSessionComponent({
   const [readAloudError, setReadAloudError] = useState<string | null>(null);
   const [availableVoices, setAvailableVoices] = useState<SpeechVoice[]>(fallbackSpeechVoices);
   const [readAloudVoice, setReadAloudVoice] = useState<SpeechVoice>(fallbackDefaultVoice);
+  const [handsFree, setHandsFree] = useState(readHandsFree);
+  const [autoListenToken, setAutoListenToken] = useState(0);
+  const [retryBaseline, setRetryBaseline] = useState<RetryBaseline | null>(null);
+  const [attemptKey, setAttemptKey] = useState(0);
+  const [lastDelivery, setLastDelivery] = useState<DeliveryStats | null>(null);
+  const [improved, setImproved] = useState<ImproveAnswerResponse | null>(null);
+  const [isImproving, setIsImproving] = useState(false);
+  const [improveError, setImproveError] = useState<string | null>(null);
 
   const startedAtRef = useRef(new Date().toISOString());
   /** Picks this session's random set of questions from the bank. */
@@ -93,6 +124,10 @@ export default function InterviewSessionComponent({
   const askedPromptIdsRef = useRef<Set<string>>(new Set());
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  /** Latest read-aloud handler, for effects that must not re-run when it changes. */
+  const handleReadAloudRef = useRef<() => Promise<void>>(async () => {});
+  /** Set when hands-free read the question, so the mic opens when the audio ends. */
+  const listenAfterAudioRef = useRef(false);
 
   const stopReadAloud = useCallback(() => {
     if (audioElementRef.current) {
@@ -271,13 +306,16 @@ export default function InterviewSessionComponent({
     [answersAnalyzedCount, exchanges, onComplete, questionsAskedCount]
   );
 
-  const handleSubmitAnswer = async (answer: string) => {
+  const handleSubmitAnswer = async (answer: string, timing: AnswerTiming) => {
     if (!currentQuestion) {
       return;
     }
 
     setIsAnalyzing(true);
     setError(null);
+    setImproved(null);
+    setImproveError(null);
+    const delivery = deliveryStats(answer, timing.seconds, timing.spokenSeconds);
 
     const activeQuestionText = followUpMode && followUpQuestion ? followUpQuestion : currentQuestion.text;
 
@@ -289,6 +327,7 @@ export default function InterviewSessionComponent({
       });
 
       setFeedback(analysis);
+      setLastDelivery(delivery);
       setAnswersAnalyzedCount((previous) => previous + 1);
       onAnswerAnalyzed(type);
 
@@ -302,7 +341,15 @@ export default function InterviewSessionComponent({
         aiGaps: analysis.gaps,
         aiFollowUp: analysis.followUp,
         scores: analysis.scores,
-        overall: analysis.overall
+        overall: analysis.overall,
+        delivery,
+        ...(retryBaseline
+          ? {
+              attempt: retryBaseline.attempt,
+              previousOverall: retryBaseline.overall,
+              previousScores: retryBaseline.scores
+            }
+          : {})
       };
 
       setExchanges((previous) => [...previous, exchange]);
@@ -315,6 +362,62 @@ export default function InterviewSessionComponent({
       }
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleRetry = () => {
+    if (!feedback) {
+      return;
+    }
+
+    setRetryBaseline({
+      overall: feedback.overall,
+      scores: feedback.scores,
+      attempt: (retryBaseline?.attempt ?? 1) + 1
+    });
+    setFeedback(null);
+    setImproved(null);
+    setImproveError(null);
+    setAttemptKey((previous) => previous + 1);
+    if (handsFree) {
+      setAutoListenToken((previous) => previous + 1);
+    }
+  };
+
+  const handleImprove = async () => {
+    const last = exchanges[exchanges.length - 1];
+    if (!last) {
+      return;
+    }
+
+    setIsImproving(true);
+    setImproveError(null);
+    try {
+      const result = await improveAnswer({ question: last.questionText, answer: last.userAnswer });
+      setImproved(result);
+      setExchanges((previous) =>
+        previous.map((exchange, index) =>
+          index === previous.length - 1 ? { ...exchange, improvedAnswer: result.improvedAnswer } : exchange
+        )
+      );
+    } catch (improveFailure) {
+      setImproveError(apiErrorMessage(improveFailure, 'Could not write a stronger answer right now.'));
+    } finally {
+      setIsImproving(false);
+    }
+  };
+
+  const toggleHandsFree = () => {
+    const next = !handsFree;
+    setHandsFree(next);
+    try {
+      window.localStorage.setItem(HANDS_FREE_KEY, next ? 'on' : 'off');
+    } catch {
+      // Storage blocked; the setting just won't persist.
+    }
+    if (next && !feedback && !isReadingAloud) {
+      listenAfterAudioRef.current = true;
+      void handleReadAloudRef.current();
     }
   };
 
@@ -407,7 +510,26 @@ export default function InterviewSessionComponent({
   useEffect(() => {
     stopReadAloud();
     setReadAloudError(null);
+    setRetryBaseline(null);
   }, [presentedQuestion?.text, stopReadAloud]);
+
+  // Hands-free: read each new question aloud, then open the microphone.
+  useEffect(() => {
+    if (!handsFree || !presentedQuestion?.text) {
+      return;
+    }
+    listenAfterAudioRef.current = true;
+    void handleReadAloudRef.current();
+    // Only when the question itself changes, not when the setting is toggled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentedQuestion?.text]);
+
+  function openMicIfHandsFree() {
+    if (listenAfterAudioRef.current) {
+      listenAfterAudioRef.current = false;
+      setAutoListenToken((previous) => previous + 1);
+    }
+  }
 
   const handleReadAloud = async () => {
     const questionText = presentedQuestion?.text?.trim();
@@ -436,10 +558,12 @@ export default function InterviewSessionComponent({
       audioUrlRef.current = audioUrl;
       audio.onended = () => {
         stopReadAloud();
+        openMicIfHandsFree();
       };
       audio.onerror = () => {
         setReadAloudError('Audio playback failed for this question.');
         stopReadAloud();
+        openMicIfHandsFree();
       };
 
       setIsReadingAloud(true);
@@ -453,8 +577,12 @@ export default function InterviewSessionComponent({
       }
 
       stopReadAloud();
+      openMicIfHandsFree();
     }
   };
+  useEffect(() => {
+    handleReadAloudRef.current = handleReadAloud;
+  });
 
   return (
     <section className="interview-shell fade-in" data-track={type}>
@@ -467,6 +595,16 @@ export default function InterviewSessionComponent({
         </div>
 
         <div className="action-row">
+          <button
+            type="button"
+            className={`button hands-free-toggle ${handsFree ? 'is-on' : ''}`}
+            aria-pressed={handsFree}
+            onClick={toggleHandsFree}
+            title="Reads each question aloud, then opens the microphone for your answer"
+          >
+            <span className="switch" aria-hidden="true" />
+            Hands-free
+          </button>
           <button type="button" className="button button-secondary" onClick={handleExitToHomeClick}>
             Exit
           </button>
@@ -504,7 +642,12 @@ export default function InterviewSessionComponent({
 
           {presentedQuestion && pagination ? (
             <QuestionView
+              key={`attempt_${attemptKey}`}
               question={presentedQuestion}
+              autoListenToken={autoListenToken}
+              attemptNote={
+                retryBaseline ? `Attempt ${retryBaseline.attempt} · last score ${retryBaseline.overall}/100` : undefined
+              }
               interviewType={type}
               currentIndex={pagination.current}
               total={pagination.total}
@@ -555,6 +698,20 @@ export default function InterviewSessionComponent({
             onNextQuestion={handleNextQuestion}
             onAnswerFollowUp={handleAnswerFollowUp}
             hasMoreQuestions={pagination?.hasMore ?? false}
+            delivery={lastDelivery}
+            previous={
+              exchanges.length > 0 && typeof exchanges[exchanges.length - 1].previousOverall === 'number'
+                ? {
+                    overall: exchanges[exchanges.length - 1].previousOverall as number,
+                    scores: exchanges[exchanges.length - 1].previousScores
+                  }
+                : null
+            }
+            onRetry={handleRetry}
+            onImprove={() => void handleImprove()}
+            improved={improved}
+            isImproving={isImproving}
+            improveError={improveError}
           />
         </aside>
       </div>
