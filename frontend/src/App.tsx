@@ -10,10 +10,13 @@ import VisitStatsWidget from './components/VisitStatsWidget';
 import { fetchCategories } from './services/api';
 import type { CategoryInfo, InterviewSession, InterviewType, VisitStats } from './types';
 import {
+  calculateSessionRunStats,
   createSessionId,
   formatSessionDate,
   interviewTypeLabels,
-  interviewTypeLongLabels
+  interviewTypeLongLabels,
+  loadSessionHistory,
+  saveSessionHistory
 } from './utils/session';
 import './index.css';
 
@@ -37,7 +40,8 @@ function App() {
   const [categories, setCategories] = useState<CategoryInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sessionHistory, setSessionHistory] = useState<InterviewSession[]>([]);
+  const [sessionHistory, setSessionHistory] = useState<InterviewSession[]>(() => loadSessionHistory());
+  const [historySaveFailed, setHistorySaveFailed] = useState(false);
   const [activeSummary, setActiveSummary] = useState<InterviewSession | null>(null);
   const [visitStats, setVisitStats] = useState<VisitStats>(() => createVisitStats());
   const [customInterviewConfig, setCustomInterviewConfig] = useState<CustomInterviewConfig | null>(null);
@@ -46,6 +50,10 @@ function App() {
   useEffect(() => {
     void loadCategories();
   }, []);
+
+  useEffect(() => {
+    setHistorySaveFailed(!saveSessionHistory(sessionHistory));
+  }, [sessionHistory]);
 
   const loadCategories = async () => {
     try {
@@ -201,7 +209,7 @@ function App() {
             <p className="panel-eyebrow">History Snapshot</p>
             <h3 className="panel-title">Recent Interviews</h3>
             {recentSessions.length === 0 ? (
-              <p className="muted-text">No interview sessions completed in this tab yet.</p>
+              <p className="muted-text">No interviews yet. Finished interviews are saved in this browser.</p>
             ) : (
               <div className="mini-session-list">
                 {recentSessions.map((session) => (
@@ -211,8 +219,15 @@ function App() {
                     className="mini-session-card"
                     onClick={() => openSessionSummary(session)}
                   >
-                    <span>{interviewTypeLabels[session.type]}</span>
-                    <span>{session.exchanges.length} answers</span>
+                    <span>{session.customRoleLabel || interviewTypeLabels[session.type]}</span>
+                    <span>
+                      {(() => {
+                        const average = calculateSessionRunStats(session).averageScore;
+                        return average === null
+                          ? `${session.exchanges.length} answers`
+                          : `${average}/100 · ${session.exchanges.length} answers`;
+                      })()}
+                    </span>
                     <span>{formatSessionDate(session.updatedAt || session.createdAt)}</span>
                   </button>
                 ))}
@@ -312,6 +327,7 @@ function App() {
             sessions={sessionHistory}
             onBack={() => setCurrentView('home')}
             onOpenSession={openSessionSummary}
+            onClearHistory={() => setSessionHistory([])}
           />
         );
 
@@ -330,12 +346,12 @@ function App() {
         <div className="app-header-inner">
           <button type="button" className="brand" onClick={() => setCurrentView('home')}>
             <span className="brand-kicker">AI Interview Coach</span>
-            <span className="brand-title">Portfolio-Ready Practice Workspace</span>
+            <span className="brand-title">Practise interviews, get scored feedback</span>
           </button>
 
           <div className="header-right">
             <p className="header-stats">
-              Current Session: {visitStats.answersAnalyzed} questions answered
+              This visit: {visitStats.answersAnalyzed} answered
               {sessionTypeBreakdown ? ` | ${sessionTypeBreakdown}` : ''}
             </p>
 
@@ -358,9 +374,10 @@ function App() {
       <main className="layout-frame">{renderView()}</main>
 
       <footer className="app-footer">
-        <p>
-          In-memory experience for this tab only. Landing -&gt; interview -&gt; summary with copy-ready output.
-        </p>
+        <p>Your answers and history are saved in this browser only.</p>
+        {historySaveFailed ? (
+          <p>This browser is blocking storage, so history will be lost when you close the tab.</p>
+        ) : null}
         {selectedType ? <p>Current mode: {interviewTypeLongLabels[selectedType]}</p> : null}
       </footer>
     </div>

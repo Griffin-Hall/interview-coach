@@ -1,4 +1,5 @@
 import type { AnalyzeResponse } from '../types';
+import ScoreBreakdown from './ScoreBreakdown';
 
 interface FeedbackPanelProps {
   feedback: AnalyzeResponse | null;
@@ -20,7 +21,7 @@ export default function FeedbackPanel({
       <aside className="panel feedback-panel loading-shell">
         <div className="spinner" aria-hidden="true" />
         <p className="panel-title">Analyzing answer</p>
-        <p className="muted-text">Generating strengths, gaps, and a follow-up question.</p>
+        <p className="muted-text">Scoring your answer and writing strengths, gaps and a follow-up question.</p>
       </aside>
     );
   }
@@ -29,7 +30,7 @@ export default function FeedbackPanel({
     return (
       <aside className="panel feedback-panel empty-state">
         <h3>AI Feedback</h3>
-        <p>Submit an answer to see strengths, gaps, and a follow-up prompt here.</p>
+        <p>Submit an answer to get a score out of 100, strengths, gaps and a follow-up question.</p>
       </aside>
     );
   }
@@ -46,6 +47,8 @@ export default function FeedbackPanel({
           <p>{feedback.meta.message}</p>
         </div>
       ) : null}
+
+      <ScoreBreakdown overall={feedback.overall} scores={feedback.scores} title="Answer score" />
 
       <section className="feedback-section">
         <p className="summary-label">Strengths</p>

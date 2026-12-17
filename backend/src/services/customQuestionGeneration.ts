@@ -3,6 +3,7 @@ import {
   GenerateCustomQuestionsResponse,
   GeneratedCustomQuestion
 } from '../types';
+import { consumeAICall } from '../utils/aiBudget';
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
@@ -89,6 +90,15 @@ export async function generateCustomQuestions(
       mode,
       questionCount,
       'Live AI question generation is unavailable. Showing fallback role-based questions.'
+    );
+  }
+
+  if (!consumeAICall('text')) {
+    return buildFallbackQuestions(
+      input,
+      mode,
+      questionCount,
+      "Today's AI limit has been reached. Showing built-in role-based questions."
     );
   }
 

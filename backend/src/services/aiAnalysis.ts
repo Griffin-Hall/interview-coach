@@ -1,4 +1,6 @@
-import { AnalyzeResponse, InterviewType } from '../types';
+import { AnalyzeResponse, AnswerScores, InterviewType } from '../types';
+import { consumeAICall } from '../utils/aiBudget';
+import { SCORE_CRITERIA, clampCriterion, heuristicScores, overallScore } from './scoring';
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
@@ -6,8 +8,19 @@ const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 const analysisJsonSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['strengths', 'gaps', 'followUp'],
+  required: ['scores', 'strengths', 'gaps', 'followUp'],
   properties: {
+    scores: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['structure', 'specificity', 'impact', 'relevance'],
+      properties: {
+        structure: { type: 'integer' },
+        specificity: { type: 'integer' },
+        impact: { type: 'integer' },
+        relevance: { type: 'integer' }
+      }
+    },
     strengths: {
       type: 'array',
       minItems: 2,
@@ -32,27 +45,32 @@ const typePlaybooks: Record<
   {
     label: string;
     focusAreas: string;
+    structureHint: string;
   }
 > = {
   cs_ops: {
     label: 'Customer Support Operations',
     focusAreas:
-      'empathy, de-escalation, prioritization, process ownership, and customer retention'
+      'empathy, de-escalation, prioritization, process ownership, and customer retention',
+    structureHint: 'a clear order: acknowledge the customer, investigate, resolve, then prevent recurrence.'
   },
   tech_support: {
     label: 'Technical Support / SaaS',
     focusAreas:
-      'structured troubleshooting, technical accuracy, communication clarity, and verification steps'
+      'structured troubleshooting, technical accuracy, communication clarity, and verification steps',
+    structureHint: 'a logical troubleshooting sequence: gather information, isolate the cause, fix, verify.'
   },
   custom: {
     label: 'Custom Role-Specific Interview',
     focusAreas:
-      'role alignment, depth of examples, clear reasoning, communication, and measurable outcomes'
+      'role alignment, depth of examples, clear reasoning, communication, and measurable outcomes',
+    structureHint: 'a clear, logical flow from context to approach to outcome.'
   },
   behavioral: {
     label: 'Behavioral / STAR',
     focusAreas:
-      'STAR completeness, ownership, collaboration, and measurable outcomes'
+      'STAR completeness, ownership, collaboration, and measurable outcomes',
+    structureHint: 'STAR order: Situation, Task, Action, Result.'
   }
 };
 
@@ -81,7 +99,7 @@ interface OpenAIChatCompletionRequest {
   };
 }
 
-type ParsedAnalysis = Pick<AnalyzeResponse, 'strengths' | 'gaps' | 'followUp'>;
+type ParsedAnalysis = Pick<AnalyzeResponse, 'strengths' | 'gaps' | 'followUp' | 'scores'>;
 
 export function buildAnalysisPrompt(
   question: string,
@@ -94,8 +112,16 @@ export function buildAnalysisPrompt(
 
 Evaluate with emphasis on: ${playbook.focusAreas}.
 
+Score the answer on four criteria, each an integer from 1 to 5:
+- structure: ${playbook.structureHint}
+- specificity: concrete examples, names, steps or details rather than generalities.
+- impact: clear outcomes or results, ideally measurable (numbers, time saved, customers retained).
+- relevance: directly answers the question asked and fits the role.
+Use the full range: 1 = missing, 2 = weak, 3 = adequate, 4 = strong, 5 = excellent. A short or vague answer should score 1-2.
+
 Return strict JSON only with this shape:
 {
+  "scores": { "structure": 1-5, "specificity": 1-5, "impact": 1-5, "relevance": 1-5 },
   "strengths": ["string", "string", "string(optional)"],
   "gaps": ["string", "string", "string(optional)"],
   "followUp": "single follow-up question"
@@ -128,6 +154,15 @@ export async function analyzeAnswerWithAI(
       answer,
       interviewType,
       'Live AI is not configured. Showing local coaching feedback.'
+    );
+  }
+
+  if (!consumeAICall('text')) {
+    return buildFallbackAnalysis(
+      question,
+      answer,
+      interviewType,
+      "Today's AI limit has been reached. Showing built-in coaching feedback."
     );
   }
 
@@ -186,6 +221,7 @@ export async function analyzeAnswerWithAI(
 
     return {
       ...parsed,
+      overall: overallScore(parsed.scores),
       meta: {
         source: 'llm'
       }
@@ -211,6 +247,7 @@ function buildFallbackAnalysis(
 
   return {
     ...fallback,
+    overall: overallScore(fallback.scores),
     meta: {
       source: 'fallback',
       message
@@ -219,7 +256,7 @@ function buildFallbackAnalysis(
 }
 
 function mockAnalyzeAnswer(
-  _question: string,
+  question: string,
   answer: string,
   interviewType: InterviewType
 ): ParsedAnalysis {
@@ -329,7 +366,8 @@ function mockAnalyzeAnswer(
             'Add more detail about your decision-making process and rationale.',
             'Highlight a measurable outcome so impact is easier to evaluate.'
           ],
-    followUp: followUpByType[interviewType][Math.floor(Math.random() * followUpByType[interviewType].length)]
+    followUp: followUpByType[interviewType][Math.floor(Math.random() * followUpByType[interviewType].length)],
+    scores: heuristicScores(question, answer, interviewType)
   };
 }
 
@@ -383,6 +421,7 @@ function tryParseAnalysis(content: string): ParsedAnalysis | null {
   }
 
   const candidate = parsed as {
+    scores?: Record<string, unknown>;
     strengths?: unknown;
     gaps?: unknown;
     followUp?: unknown;
@@ -396,7 +435,13 @@ function tryParseAnalysis(content: string): ParsedAnalysis | null {
     return null;
   }
 
+  const scores = parseScores(candidate.scores);
+  if (!scores) {
+    return null;
+  }
+
   return {
+    scores,
     strengths: strengths.slice(0, 3),
     gaps: gaps.slice(0, 3),
     followUp
@@ -414,4 +459,20 @@ function toStringArray(value: unknown): string[] | null {
     .filter(Boolean);
 
   return normalized.length > 0 ? normalized : null;
+}
+
+function parseScores(value: Record<string, unknown> | undefined): AnswerScores | null {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  const result = {} as AnswerScores;
+  for (const key of SCORE_CRITERIA) {
+    const score = clampCriterion(value[key]);
+    if (score === null) {
+      return null;
+    }
+    result[key] = score;
+  }
+  return result;
 }

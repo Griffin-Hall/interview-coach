@@ -8,10 +8,7 @@ import type {
   SpeechVoicesResponse,
   GenerateCustomQuestionsRequest,
   GenerateCustomQuestionsResponse,
-  CategoryInfo,
-  SessionListResponse,
-  InterviewSession,
-  SavedSession
+  CategoryInfo
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
@@ -30,13 +27,16 @@ export const checkHealth = async () => {
 };
 
 // Questions API
+/** `seed` picks this session's random set of questions; reuse it for every call in a session. */
 export const fetchQuestions = async (
   category: QuestionCategory,
-  lastId?: string
+  lastId?: string,
+  seed?: number
 ): Promise<QuestionResponse> => {
   const params = new URLSearchParams();
   params.append('category', category);
   if (lastId) params.append('lastId', lastId);
+  if (seed !== undefined) params.append('seed', String(seed));
   
   const response = await api.get(`/questions?${params.toString()}`);
   return response.data;
@@ -90,26 +90,6 @@ export const fetchSpeechVoices = async (): Promise<SpeechVoicesResponse> => {
 export const analyzeAnswer = async (data: AnalyzeRequest): Promise<AnalyzeResponse> => {
   const response = await api.post('/analyze-answer', data);
   return response.data;
-};
-
-// Sessions API
-export const fetchSessions = async (): Promise<SessionListResponse> => {
-  const response = await api.get('/sessions');
-  return response.data;
-};
-
-export const fetchSession = async (id: string): Promise<{ session: InterviewSession }> => {
-  const response = await api.get(`/sessions/${id}`);
-  return response.data;
-};
-
-export const saveSession = async (session: InterviewSession): Promise<{ session: SavedSession }> => {
-  const response = await api.post('/sessions', session);
-  return response.data;
-};
-
-export const deleteSession = async (id: string): Promise<void> => {
-  await api.delete(`/sessions/${id}`);
 };
 
 export default api;

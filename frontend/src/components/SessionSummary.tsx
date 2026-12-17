@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { InterviewSession } from '../types';
+import ScoreBreakdown from './ScoreBreakdown';
 import {
   buildSessionMarkdown,
   calculateSessionRunStats,
+  criterionLabels,
+  criterionTips,
+  scoreTone,
   formatDuration,
   formatInterviewType,
   formatSessionDate
@@ -94,10 +98,14 @@ export default function SessionSummary({
           <p className="metric-value">{stats.questionsAnswered}</p>
         </article>
         <article className="panel panel-soft metric-card">
-          <p className="metric-label">Score Proxy</p>
-          <p className="metric-value">{stats.averageScore}%</p>
+          <p className="metric-label">Focus Next</p>
+          <p className="metric-value">
+            {stats.weakestCriterion ? criterionLabels[stats.weakestCriterion] : 'Not scored'}
+          </p>
           <p className="micro-copy">
-            {stats.strengthsCount} strengths vs {stats.gapsCount} gaps
+            {stats.weakestCriterion
+              ? 'Your lowest-scoring area this session.'
+              : 'This session was saved before scoring was added.'}
           </p>
         </article>
         <article className="panel panel-soft metric-card">
@@ -106,12 +114,27 @@ export default function SessionSummary({
         </article>
       </div>
 
+      {stats.averageScore !== null && stats.criteriaAverages ? (
+        <article className="panel summary-score-panel">
+          <ScoreBreakdown
+            overall={stats.averageScore}
+            scores={stats.criteriaAverages}
+            title="Session average"
+          />
+          {stats.weakestCriterion ? (
+            <p className="focus-tip">
+              <strong>Tip:</strong> {criterionTips[stats.weakestCriterion]}
+            </p>
+          ) : null}
+        </article>
+      ) : null}
+
       {session.exchanges.length === 0 ? (
         <article className="panel empty-state">
           <h3>No analyzed answers yet</h3>
           <p>
-            End this session once at least one answer is submitted to see strengths, gaps, and follow-up
-            prompts.
+            Answer at least one question before ending a session to see scores, strengths, gaps and
+            follow-up questions.
           </p>
         </article>
       ) : (
@@ -119,7 +142,14 @@ export default function SessionSummary({
           {session.exchanges.map((exchange, index) => (
             <article key={`${exchange.questionId}_${index}`} className="panel summary-item">
               <header className="summary-item-header">
-                <p className="panel-eyebrow">Question {index + 1}</p>
+                <div className="summary-item-title-row">
+                  <p className="panel-eyebrow">Question {index + 1}</p>
+                  {typeof exchange.overall === 'number' ? (
+                    <span className={`question-score score-tag-${scoreTone(exchange.overall)}`}>
+                      {exchange.overall}/100
+                    </span>
+                  ) : null}
+                </div>
                 <h3>{exchange.questionText}</h3>
               </header>
 

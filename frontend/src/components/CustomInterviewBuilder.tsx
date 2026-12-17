@@ -76,7 +76,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
 
     try {
       const content = await file.text();
-      setJobDescription(content);
+      setJobDescription(content.slice(0, 8000));
       setNotice(`Imported ${file.name}`);
       setError(null);
     } catch (fileError) {
@@ -101,6 +101,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
       <textarea
         id="custom-job-description"
         className="answer-textarea custom-input"
+        maxLength={8000}
         value={jobDescription}
         onChange={(event) => {
           setJobDescription(event.target.value);
@@ -180,6 +181,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
             <textarea
               id="role-description-input"
               className="answer-textarea custom-input"
+              maxLength={8000}
               value={roleDescription}
               onChange={(event) => {
                 setRoleDescription(event.target.value);

@@ -13,28 +13,22 @@ export interface AnalyzeMeta {
   message?: string;
 }
 
+/** Each criterion is 1-5. */
+export interface AnswerScores {
+  structure: number;
+  specificity: number;
+  impact: number;
+  relevance: number;
+}
+
 export interface AnalyzeResponse {
   strengths: string[];
   gaps: string[];
   followUp: string;
+  scores: AnswerScores;
+  /** 0-100, computed from scores. */
+  overall: number;
   meta?: AnalyzeMeta;
-}
-
-export interface QAExchange {
-  questionId: string;
-  questionText: string;
-  userAnswer: string;
-  aiStrengths: string[];
-  aiGaps: string[];
-  aiFollowUp: string;
-}
-
-export interface InterviewSession {
-  id: string;
-  type: InterviewType;
-  exchanges: QAExchange[];
-  createdAt: string;
-  updatedAt: string;
 }
 
 export type CustomQuestionMode = 'job_description' | 'role_prompt';

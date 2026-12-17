@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { InterviewType, Question, SpeechVoice } from '../types';
 import { useSpeechToText } from '../hooks/useSpeechToText';
 
+/** Matches the server's limit (about 3-4 minutes of speaking). */
+const MAX_ANSWER_CHARS = 4000;
+
 interface QuestionViewProps {
   question: Question;
   interviewType: InterviewType;
@@ -246,8 +249,11 @@ export default function QuestionView({
             disabled={isLoading}
             placeholder="Write your response here. Press Ctrl+Enter to submit."
             className="answer-textarea"
+            maxLength={MAX_ANSWER_CHARS}
           />
-          <p className="char-count">{answer.length} chars</p>
+          <p className="char-count">
+            {answer.length} / {MAX_ANSWER_CHARS}
+          </p>
         </div>
 
         <div className="form-actions">

@@ -88,6 +88,8 @@ export default function InterviewSessionComponent({
   const [readAloudVoice, setReadAloudVoice] = useState<SpeechVoice>(fallbackDefaultVoice);
 
   const startedAtRef = useRef(new Date().toISOString());
+  /** Picks this session's random set of questions from the bank. */
+  const questionSeedRef = useRef(Math.floor(Math.random() * 1_000_000_000));
   const askedPromptIdsRef = useRef<Set<string>>(new Set());
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -173,7 +175,7 @@ export default function InterviewSessionComponent({
         setIsQuestionLoading(true);
         setError(null);
 
-        const response: QuestionResponse = await fetchQuestions(type, lastId);
+        const response: QuestionResponse = await fetchQuestions(type, lastId, questionSeedRef.current);
 
         setCurrentQuestion(response.question);
         setPagination(response.pagination);
@@ -295,7 +297,9 @@ export default function InterviewSessionComponent({
         userAnswer: answer,
         aiStrengths: analysis.strengths,
         aiGaps: analysis.gaps,
-        aiFollowUp: analysis.followUp
+        aiFollowUp: analysis.followUp,
+        scores: analysis.scores,
+        overall: analysis.overall
       };
 
       setExchanges((previous) => [...previous, exchange]);
@@ -380,25 +384,14 @@ export default function InterviewSessionComponent({
     onNewInterview();
   };
 
-  const sessionStrengths = useMemo(
-    () => exchanges.reduce((total, exchange) => total + exchange.aiStrengths.length, 0),
-    [exchanges]
-  );
-
-  const sessionGaps = useMemo(
-    () => exchanges.reduce((total, exchange) => total + exchange.aiGaps.length, 0),
-    [exchanges]
-  );
-
+  /** Average of this session's answer scores so far (0-100), or null before the first answer. */
   const sessionScore = useMemo(() => {
-    const denominator = sessionStrengths + sessionGaps;
-
-    if (denominator === 0) {
-      return 0;
+    const scored = exchanges.filter((exchange) => typeof exchange.overall === 'number');
+    if (scored.length === 0) {
+      return null;
     }
-
-    return Math.round((sessionStrengths / denominator) * 100);
-  }, [sessionGaps, sessionStrengths]);
+    return Math.round(scored.reduce((total, exchange) => total + (exchange.overall ?? 0), 0) / scored.length);
+  }, [exchanges]);
 
   const presentedQuestion: Question | null = currentQuestion
     ? {
@@ -544,8 +537,8 @@ export default function InterviewSessionComponent({
               </div>
               <div className="stats-row">
                 <div className="metric-chip">
-                  <span className="metric-label">Score Proxy</span>
-                  <span className="metric-value">{sessionScore}%</span>
+                  <span className="metric-label">Average Score</span>
+                  <span className="metric-value">{sessionScore === null ? '–' : `${sessionScore}/100`}</span>
                 </div>
                 <div className="metric-chip">
                   <span className="metric-label">Time Spent</span>

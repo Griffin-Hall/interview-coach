@@ -43,10 +43,18 @@ export interface AnalyzeMeta {
   message?: string;
 }
 
+export type ScoreCriterion = 'structure' | 'specificity' | 'impact' | 'relevance';
+
+/** Each criterion is scored 1-5. */
+export type AnswerScores = Record<ScoreCriterion, number>;
+
 export interface AnalyzeResponse {
   strengths: string[];
   gaps: string[];
   followUp: string;
+  scores: AnswerScores;
+  /** 0-100, computed by the server from the four criteria. */
+  overall: number;
   meta?: AnalyzeMeta;
 }
 
@@ -79,6 +87,9 @@ export interface QAExchange {
   aiStrengths: string[];
   aiGaps: string[];
   aiFollowUp: string;
+  /** Missing on sessions saved before scoring existed. */
+  scores?: AnswerScores;
+  overall?: number;
 }
 
 export interface InterviewSession {
@@ -101,23 +112,14 @@ export interface CategoryInfo {
   count: number;
 }
 
-export interface SavedSession {
-  id: string;
-  type: InterviewType;
-  exchangeCount: number;
-  createdAt: string;
-}
-
-export interface SessionListResponse {
-  sessions: SavedSession[];
-  total: number;
-}
-
 export interface SessionRunStats {
   questionsAnswered: number;
-  strengthsCount: number;
-  gapsCount: number;
-  averageScore: number;
+  /** Average overall score (0-100) over scored answers; null if none were scored. */
+  averageScore: number | null;
+  /** Average per criterion (1-5); null if no answers were scored. */
+  criteriaAverages: AnswerScores | null;
+  /** Lowest-scoring criterion, the one to practise next. */
+  weakestCriterion: ScoreCriterion | null;
   timeSpentSeconds: number;
 }
 

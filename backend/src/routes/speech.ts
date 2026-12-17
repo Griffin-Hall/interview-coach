@@ -1,4 +1,5 @@
 import { Request, Response, Router } from 'express';
+import { consumeAICall } from '../utils/aiBudget';
 
 const router = Router();
 const OPENAI_SPEECH_API_URL = 'https://api.openai.com/v1/audio/speech';
@@ -57,6 +58,13 @@ router.post('/', async (req: Request, res: Response) => {
     if (!apiKey) {
       res.status(503).json({
         error: 'Read aloud is unavailable because OPENAI_API_KEY is not configured on the backend.'
+      });
+      return;
+    }
+
+    if (!consumeAICall('speech')) {
+      res.status(429).json({
+        error: "Read aloud has reached today's limit. It will be available again tomorrow."
       });
       return;
     }

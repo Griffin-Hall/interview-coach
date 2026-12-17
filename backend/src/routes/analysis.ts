@@ -1,8 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { InterviewType, AnalyzeRequest, AnalyzeResponse } from '../types';
-import { analyzeAnswerWithAI, buildAnalysisPrompt } from '../services/aiAnalysis';
+import { analyzeAnswerWithAI } from '../services/aiAnalysis';
 
 const router = Router();
+const MAX_QUESTION_CHARS = 600;
+const MAX_ANSWER_CHARS = 4000;
 
 // POST /api/analyze-answer - Analyze a candidate's interview answer
 router.post('/', async (req: Request, res: Response) => {
@@ -34,6 +36,18 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
     
+    if (question.length > MAX_QUESTION_CHARS) {
+      res.status(400).json({ error: `Question is too long (maximum ${MAX_QUESTION_CHARS} characters).` });
+      return;
+    }
+
+    if (answer.length > MAX_ANSWER_CHARS) {
+      res.status(400).json({
+        error: `Answer is too long. Please keep it under ${MAX_ANSWER_CHARS} characters (about 3-4 minutes spoken).`
+      });
+      return;
+    }
+
     // Check for minimum answer length
     if (answer.trim().length < 20) {
       res.status(400).json({ 
@@ -49,6 +63,8 @@ router.post('/', async (req: Request, res: Response) => {
       strengths: analysis.strengths,
       gaps: analysis.gaps,
       followUp: analysis.followUp,
+      scores: analysis.scores,
+      overall: analysis.overall,
       meta: analysis.meta
     };
     
@@ -60,26 +76,6 @@ router.post('/', async (req: Request, res: Response) => {
       error: 'Failed to analyze answer. Please try again later.' 
     });
   }
-});
-
-// GET /api/analyze-answer/preview-prompt - Preview the prompt that would be sent to AI (for debugging)
-router.get('/preview-prompt', (req: Request, res: Response) => {
-  const { question, answer, interviewType } = req.query;
-  
-  if (!question || !answer || !interviewType) {
-    res.status(400).json({ 
-      error: 'Missing required query parameters: question, answer, interviewType' 
-    });
-    return;
-  }
-  
-  const prompt = buildAnalysisPrompt(
-    question as string,
-    answer as string,
-    interviewType as InterviewType
-  );
-  
-  res.json({ prompt });
 });
 
 export default router;

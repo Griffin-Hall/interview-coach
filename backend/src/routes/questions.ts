@@ -4,11 +4,12 @@ import { generateCustomQuestions } from '../services/customQuestionGeneration';
 import { CustomQuestionMode, GenerateCustomQuestionsRequest } from '../types';
 
 const router = Router();
+const MAX_CUSTOM_INPUT_CHARS = 8000;
 
 // GET /api/questions - Get next question
 // Query params: category (required), lastId (optional)
 router.get('/', (req: Request, res: Response) => {
-  const { category, lastId } = req.query;
+  const { category, lastId, seed } = req.query;
   
   // Validate category
   if (!category || typeof category !== 'string') {
@@ -25,7 +26,8 @@ router.get('/', (req: Request, res: Response) => {
   }
   
   const lastIdStr = typeof lastId === 'string' ? lastId : undefined;
-  const result = getNextQuestion(category as QuestionCategory, lastIdStr);
+  const seedNumber = typeof seed === 'string' && /^\d{1,10}$/.test(seed) ? Number(seed) : undefined;
+  const result = getNextQuestion(category as QuestionCategory, lastIdStr, seedNumber);
   
   if (!result.question) {
     res.status(404).json({ 
@@ -73,6 +75,13 @@ router.post('/custom', async (req: Request, res: Response) => {
     if (!input || typeof input !== 'string' || input.trim().length < 20) {
       res.status(400).json({
         error: 'Input is required and must be at least 20 characters.'
+      });
+      return;
+    }
+
+    if (input.length > MAX_CUSTOM_INPUT_CHARS) {
+      res.status(400).json({
+        error: `Input is too long. Please keep it under ${MAX_CUSTOM_INPUT_CHARS} characters.`
       });
       return;
     }

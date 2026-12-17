@@ -1,4 +1,10 @@
-import type { InterviewSession, InterviewType, SessionRunStats } from '../types';
+import type {
+  AnswerScores,
+  InterviewSession,
+  InterviewType,
+  ScoreCriterion,
+  SessionRunStats
+} from '../types';
 
 export const interviewTypeLabels: Record<InterviewType, string> = {
   cs_ops: 'CS Ops',
@@ -18,15 +24,60 @@ export function formatInterviewType(type: InterviewType): string {
   return interviewTypeLongLabels[type];
 }
 
-export function calculateSessionRunStats(session: InterviewSession): SessionRunStats {
-  const strengthsCount = session.exchanges.reduce(
-    (total, exchange) => total + exchange.aiStrengths.length,
-    0
-  );
-  const gapsCount = session.exchanges.reduce((total, exchange) => total + exchange.aiGaps.length, 0);
-  const denominator = strengthsCount + gapsCount;
+export const CRITERIA: ScoreCriterion[] = ['structure', 'specificity', 'impact', 'relevance'];
 
-  const averageScore = denominator > 0 ? Math.round((strengthsCount / denominator) * 100) : 0;
+export const criterionLabels: Record<ScoreCriterion, string> = {
+  structure: 'Structure',
+  specificity: 'Specifics',
+  impact: 'Impact',
+  relevance: 'Relevance'
+};
+
+/** One-line advice for the weakest criterion. */
+export const criterionTips: Record<ScoreCriterion, string> = {
+  structure: 'Give answers a clear order: situation, what you did, then the result (STAR).',
+  specificity: 'Swap general statements for one real example with names, steps or tools.',
+  impact: 'End with the outcome, and put a number on it where you can (time, %, customers).',
+  relevance: 'Answer the exact question first, then add context; tie it back to the role.'
+};
+
+export function scoreLabel(overall: number): string {
+  if (overall >= 85) return 'Excellent';
+  if (overall >= 70) return 'Strong';
+  if (overall >= 55) return 'Developing';
+  return 'Needs work';
+}
+
+/** CSS modifier for an overall score. */
+export function scoreTone(overall: number): 'good' | 'ok' | 'low' {
+  if (overall >= 70) return 'good';
+  if (overall >= 55) return 'ok';
+  return 'low';
+}
+
+export function calculateSessionRunStats(session: InterviewSession): SessionRunStats {
+  const scored = session.exchanges.filter(
+    (exchange): exchange is typeof exchange & { scores: AnswerScores; overall: number } =>
+      !!exchange.scores && typeof exchange.overall === 'number'
+  );
+
+  const averageScore = scored.length
+    ? Math.round(scored.reduce((total, exchange) => total + exchange.overall, 0) / scored.length)
+    : null;
+
+  let criteriaAverages: AnswerScores | null = null;
+  let weakestCriterion: ScoreCriterion | null = null;
+
+  if (scored.length) {
+    criteriaAverages = {} as AnswerScores;
+    for (const criterion of CRITERIA) {
+      const sum = scored.reduce((total, exchange) => total + exchange.scores[criterion], 0);
+      criteriaAverages[criterion] = Math.round((sum / scored.length) * 10) / 10;
+    }
+    weakestCriterion = CRITERIA.reduce((lowest, criterion) =>
+      criteriaAverages![criterion] < criteriaAverages![lowest] ? criterion : lowest
+    );
+  }
 
   const fallbackDurationSeconds =
     session.createdAt && session.updatedAt
@@ -40,9 +91,9 @@ export function calculateSessionRunStats(session: InterviewSession): SessionRunS
 
   return {
     questionsAnswered: session.exchanges.length,
-    strengthsCount,
-    gapsCount,
     averageScore,
+    criteriaAverages,
+    weakestCriterion,
     timeSpentSeconds: session.durationSeconds ?? fallbackDurationSeconds
   };
 }
@@ -86,23 +137,37 @@ export function formatSessionDate(value?: string): string {
 export function buildSessionMarkdown(session: InterviewSession): string {
   const stats = calculateSessionRunStats(session);
   const heading = session.customRoleLabel || formatInterviewType(session.type);
-  const lines: string[] = [
-    `# AI Interview Session Summary`,
-    '',
+  const details: string[] = [
     `**Type:** ${heading}`,
     `**Date:** ${formatSessionDate(session.createdAt)}`,
-    `**Questions Answered:** ${stats.questionsAnswered}`,
-    `**Score Proxy:** ${stats.averageScore}% (${stats.strengthsCount} strengths / ${stats.gapsCount} gaps)`,
-    `**Time Spent:** ${formatDuration(stats.timeSpentSeconds)}`,
-    ''
+    `**Questions Answered:** ${stats.questionsAnswered}`
   ];
 
+  if (stats.averageScore !== null) {
+    details.push(`**Average Score:** ${stats.averageScore}/100 (${scoreLabel(stats.averageScore)})`);
+  }
+  if (stats.criteriaAverages) {
+    const averages = stats.criteriaAverages;
+    details.push(
+      `**By Criterion:** ${CRITERIA.map((c) => `${criterionLabels[c]} ${averages[c]}/5`).join(' · ')}`
+    );
+  }
+  if (stats.weakestCriterion) {
+    details.push(`**Focus Next:** ${criterionTips[stats.weakestCriterion]}`);
+  }
+  details.push(`**Time Spent:** ${formatDuration(stats.timeSpentSeconds)}`);
   if (session.customQuestionMode) {
-    lines.splice(lines.length - 1, 0, `**Question Source:** ${session.customQuestionMode}`);
+    details.push(`**Question Source:** ${session.customQuestionMode}`);
   }
 
+  const lines: string[] = ['# AI Interview Session Summary', '', ...details, ''];
+
   session.exchanges.forEach((exchange, index) => {
-    lines.push(`## Question ${index + 1}`);
+    lines.push(
+      typeof exchange.overall === 'number'
+        ? `## Question ${index + 1} (${exchange.overall}/100)`
+        : `## Question ${index + 1}`
+    );
     lines.push('');
     lines.push(`**Prompt:** ${exchange.questionText}`);
     lines.push('');
@@ -128,4 +193,33 @@ export function buildSessionMarkdown(session: InterviewSession): string {
 
 export function createSessionId(): string {
   return `session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+const HISTORY_KEY = 'interview-coach:history:v1';
+const HISTORY_LIMIT = 50;
+
+/** Past sessions saved in this browser. Returns [] if storage is empty, blocked or corrupt. */
+export function loadSessionHistory(): InterviewSession[] {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (entry): entry is InterviewSession =>
+            !!entry && typeof entry === 'object' && Array.isArray((entry as InterviewSession).exchanges)
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Saves the newest sessions; returns false if the browser refused (private mode, full storage). */
+export function saveSessionHistory(sessions: InterviewSession[]): boolean {
+  try {
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions.slice(0, HISTORY_LIMIT)));
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -1,31 +1,57 @@
 import type { InterviewSession } from '../types';
-import { formatSessionDate, interviewTypeLongLabels } from '../utils/session';
+import {
+  calculateSessionRunStats,
+  formatSessionDate,
+  interviewTypeLongLabels,
+  scoreTone
+} from '../utils/session';
 
 interface HistoryViewProps {
   sessions: InterviewSession[];
   onBack: () => void;
   onOpenSession: (session: InterviewSession) => void;
+  onClearHistory: () => void;
 }
 
-export default function HistoryView({ sessions, onBack, onOpenSession }: HistoryViewProps) {
+export default function HistoryView({
+  sessions,
+  onBack,
+  onOpenSession,
+  onClearHistory
+}: HistoryViewProps) {
   return (
     <section className="history-layout fade-in">
       <header className="panel history-header">
         <div>
           <p className="panel-eyebrow">Interview History</p>
-          <h2 className="panel-title">Current Browser Session</h2>
-          <p className="muted-text">Stored in memory only. Refreshing the page clears this list.</p>
+          <h2 className="panel-title">Your Past Interviews</h2>
+          <p className="muted-text">Saved in this browser only. Nothing is stored on our server.</p>
         </div>
 
-        <button type="button" className="button button-secondary" onClick={onBack}>
-          Back to Home
-        </button>
+        <div className="action-row">
+          {sessions.length > 0 ? (
+            <button
+              type="button"
+              className="button button-ghost"
+              onClick={() => {
+                if (window.confirm('Delete all saved interviews from this browser?')) {
+                  onClearHistory();
+                }
+              }}
+            >
+              Clear History
+            </button>
+          ) : null}
+          <button type="button" className="button button-secondary" onClick={onBack}>
+            Back to Home
+          </button>
+        </div>
       </header>
 
       {sessions.length === 0 ? (
         <article className="panel empty-state">
           <h3>No interviews yet</h3>
-          <p>Finish at least one interview to populate your in-browser session history.</p>
+          <p>Finished interviews appear here, with their scores, so you can track your progress.</p>
         </article>
       ) : (
         <div className="history-list">
@@ -37,8 +63,16 @@ export default function HistoryView({ sessions, onBack, onOpenSession }: History
                 </p>
                 <p className="muted-text">{formatSessionDate(session.updatedAt || session.createdAt)}</p>
                 <p className="micro-copy">
-                  {session.exchanges.length} analyzed answer
-                  {session.exchanges.length === 1 ? '' : 's'}
+                  {session.exchanges.length} answer{session.exchanges.length === 1 ? '' : 's'}
+                  {(() => {
+                    const average = calculateSessionRunStats(session).averageScore;
+                    return average === null ? null : (
+                      <>
+                        {' · '}
+                        <span className={`score-${scoreTone(average)}`}>Average {average}/100</span>
+                      </>
+                    );
+                  })()}
                 </p>
               </div>
 

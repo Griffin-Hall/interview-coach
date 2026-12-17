@@ -9,7 +9,7 @@ AI-powered interview practice platform with a React frontend and Express backend
 
 ## Project Structure
 ```text
-Interview-Website/
+interview-coach/
 |-- backend/
 |   |-- src/
 |   |-- .env.example
@@ -26,7 +26,7 @@ Interview-Website/
 ## Local Development
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 20.19+
 - npm
 
 ### 1) Install dependencies
@@ -45,6 +45,9 @@ PORT=3001
 CORS_ALLOWED_ORIGIN=http://localhost:5173
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
+# Optional daily caps on calls that use the OpenAI key (defaults shown)
+AI_DAILY_LIMIT=300
+TTS_DAILY_LIMIT=100
 ```
 
 Frontend (`frontend/.env`):
@@ -92,19 +95,30 @@ App URL: `http://localhost:5173`
 - `https://griffin-hall.github.io/interview-coach/`
 
 ## OpenAI Behavior
-- If `OPENAI_API_KEY` is set, backend attempts real OpenAI analysis.
-- Output is validated against `{ strengths, gaps, followUp }`.
-- If OpenAI fails (network/auth/shape), backend falls back to mock analysis.
+- If `OPENAI_API_KEY` is set, the backend asks OpenAI to analyze answers and score them.
+- Each answer is scored 1-5 on four criteria (structure, specifics, impact, relevance). The server, not the model, turns these into an overall score out of 100.
+- Output is validated against `{ scores, strengths, gaps, followUp }`; scores are clamped to 1-5.
+- If OpenAI fails, or the daily cap is reached, the backend falls back to built-in rule-based coaching and scoring.
+
+## Cost Safeguards
+- Per-visitor rate limits: 30 analyses, 8 custom question sets and 30 read-alouds per 10 minutes, plus 120 API requests a minute overall.
+- Daily caps on OpenAI calls: `AI_DAILY_LIMIT` (analysis + custom questions, default 300) and `TTS_DAILY_LIMIT` (read-aloud, default 100). Caps reset at midnight UTC and on restart.
+- Length limits: answers 4,000 characters, questions 600, job descriptions 8,000; request bodies 64 KB.
+
+## Questions
+- 20 questions per track (60 in total) in `backend/src/data/questions.ts`.
+- Each session draws a random set of 10, chosen by a seed the frontend sends.
 
 ## API Endpoints
 - `GET /api/health`
-- `GET /api/questions?category=<cs_ops|tech_support|behavioral>&lastId=<optional>`
+- `GET /api/questions?category=<cs_ops|tech_support|behavioral>&lastId=<optional>&seed=<optional>`
 - `GET /api/questions/categories`
+- `POST /api/questions/custom`
 - `POST /api/analyze-answer`
-- `GET /api/sessions`
-- `POST /api/sessions`
-- `GET /api/sessions/:id`
-- `DELETE /api/sessions/:id`
+- `GET /api/speech/voices`
+- `POST /api/speech`
+
+Interview history is saved in the browser (localStorage), not on the server.
 
 ## Troubleshooting
 
@@ -124,9 +138,8 @@ App URL: `http://localhost:5173`
   - Check Render logs for OpenAI request/auth errors.
   - Confirm `OPENAI_MODEL` is valid for your account.
 
-### Sessions disappear after some time
-- Expected behavior for current architecture.
-- Sessions are stored in-memory and reset on restart/sleep/redeploy.
+### History is missing
+- History is saved per browser. It won't appear in a different browser, in private mode, or after clearing site data.
 
 ## Scripts
 
@@ -135,6 +148,7 @@ Backend:
 npm run dev
 npm run build
 npm start
+npm test
 ```
 
 Frontend:
