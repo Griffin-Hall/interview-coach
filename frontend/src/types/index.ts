@@ -143,7 +143,7 @@ export interface SessionRunStats {
   averageScore: number | null;
   /** Average per criterion (1-5); null if no answers were scored. */
   criteriaAverages: AnswerScores | null;
-  /** Lowest-scoring criterion, the one to practise next. */
+  /** Lowest-scoring criterion, the one to practice next. */
   weakestCriterion: ScoreCriterion | null;
   timeSpentSeconds: number;
 }

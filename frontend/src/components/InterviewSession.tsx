@@ -19,7 +19,7 @@ import {
   fetchSpeechVoices,
   generateSpeechAudio
 } from '../services/api';
-import { formatDuration, interviewTypeLongLabels } from '../utils/session';
+import { formatDuration, interviewTypeLongLabels, latestAttempts } from '../utils/session';
 import FeedbackPanel from './FeedbackPanel';
 import QuestionView, { type AnswerTiming } from './QuestionView';
 import { deliveryStats } from '../utils/delivery';
@@ -492,7 +492,7 @@ export default function InterviewSessionComponent({
 
   /** Average of this session's answer scores so far (0-100), or null before the first answer. */
   const sessionScore = useMemo(() => {
-    const scored = exchanges.filter((exchange) => typeof exchange.overall === 'number');
+    const scored = latestAttempts(exchanges).filter((exchange) => typeof exchange.overall === 'number');
     if (scored.length === 0) {
       return null;
     }

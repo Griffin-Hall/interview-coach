@@ -5,7 +5,7 @@ const STRONG_ANSWER =
   'I called them directly, checked the warehouse logs and found a mislabelled product, then worked with the ' +
   'warehouse team to relabel stock. As a result wrong-order tickets dropped by 40% in two weeks and they renewed.';
 
-test('practise a question, retry it, and find the session in history', async ({ page }) => {
+test('practice a question, retry it, and find the session in history', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('radio', { name: /Behavioral/ }).click();
   await page.getByRole('button', { name: 'Check in and start' }).click();

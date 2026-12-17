@@ -5,7 +5,7 @@
 web
 
 ## Users
-- **Primary:** job seekers preparing for customer support, technical support/SaaS and behavioral interviews. They practise alone at a desk, often in the evening before an interview, wanting honest and specific feedback rather than generic tips.
+- **Primary:** job seekers preparing for customer support, technical support/SaaS and behavioral interviews. They practice alone at a desk, often in the evening before an interview, wanting honest and specific feedback rather than generic tips.
 - **Secondary:** recruiters and hiring managers who reach the site through the owner's résumé link. They arrive cold, decide within seconds whether it is a real, working product, and may try one question.
 
 ## Product Purpose

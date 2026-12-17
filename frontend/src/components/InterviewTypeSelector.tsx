@@ -59,7 +59,7 @@ export default function InterviewTypeSelector({
     <div className="lobby-grid">
       <div className="lobby-copy">
         <h1 className="lobby-title">
-          Interview tomorrow? <span>Practise it tonight.</span>
+          Interview tomorrow? <span>Practice it tonight.</span>
         </h1>
         <p className="lobby-lede">
           Answer real interview questions out loud or in writing. Every answer gets a score out of

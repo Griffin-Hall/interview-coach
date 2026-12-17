@@ -55,8 +55,15 @@ export function scoreTone(overall: number): 'good' | 'ok' | 'low' {
   return 'low';
 }
 
+/** Drops answers that were later retried, so each question counts once, at its latest attempt. */
+export function latestAttempts<T extends { questionText: string }>(exchanges: T[]): T[] {
+  return exchanges.filter(
+    (exchange, index) => !exchanges.slice(index + 1).some((later) => later.questionText === exchange.questionText)
+  );
+}
+
 export function calculateSessionRunStats(session: InterviewSession): SessionRunStats {
-  const scored = session.exchanges.filter(
+  const scored = latestAttempts(session.exchanges).filter(
     (exchange): exchange is typeof exchange & { scores: AnswerScores; overall: number } =>
       !!exchange.scores && typeof exchange.overall === 'number'
   );
@@ -90,7 +97,7 @@ export function calculateSessionRunStats(session: InterviewSession): SessionRunS
       : 0;
 
   return {
-    questionsAnswered: session.exchanges.length,
+    questionsAnswered: latestAttempts(session.exchanges).length,
     averageScore,
     criteriaAverages,
     weakestCriterion,

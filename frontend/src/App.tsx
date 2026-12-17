@@ -193,7 +193,7 @@ function App() {
 
       <section className="lobby-section custom-desk" aria-labelledby="custom-desk-heading">
         <div className="section-intro">
-          <h2 id="custom-desk-heading">Practising for one specific job?</h2>
+          <h2 id="custom-desk-heading">Practicing for one specific job?</h2>
           <p>
             Paste the job posting, or describe the role in a sentence. You get six questions written
             for that job, scored the same way.
