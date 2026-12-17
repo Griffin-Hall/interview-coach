@@ -21,10 +21,9 @@ export default function HistoryView({
 }: HistoryViewProps) {
   return (
     <section className="history-layout fade-in">
-      <header className="panel history-header">
+      <header className="history-header">
         <div>
-          <p className="panel-eyebrow">Interview History</p>
-          <h2 className="panel-title">Your Past Interviews</h2>
+          <h2 className="panel-title">Visitor log</h2>
           <p className="muted-text">Saved in this browser only. Nothing is stored on our server.</p>
         </div>
 
@@ -39,11 +38,11 @@ export default function HistoryView({
                 }
               }}
             >
-              Clear History
+              Clear history
             </button>
           ) : null}
           <button type="button" className="button button-secondary" onClick={onBack}>
-            Back to Home
+            Back to start
           </button>
         </div>
       </header>
@@ -56,7 +55,7 @@ export default function HistoryView({
       ) : (
         <div className="history-list">
           {sessions.map((session) => (
-            <article key={session.id} className="panel history-item">
+            <article key={session.id} className="panel history-item" data-track={session.type}>
               <div>
                 <p className="history-type">
                   {session.customRoleLabel || interviewTypeLongLabels[session.type]}
@@ -81,7 +80,7 @@ export default function HistoryView({
                 className="button button-secondary"
                 onClick={() => onOpenSession(session)}
               >
-                Open Summary
+                Open summary
               </button>
             </article>
           ))}

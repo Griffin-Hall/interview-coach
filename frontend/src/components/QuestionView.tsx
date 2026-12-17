@@ -168,13 +168,18 @@ export default function QuestionView({
   return (
     <section className="panel workspace-panel">
       <header className="question-header">
-        <div>
-          <p className="question-type">{typeLabels[interviewType]}</p>
-          <h2>{isFollowUp ? 'Follow-up Prompt' : `Question ${currentIndex} of ${total}`}</h2>
-        </div>
-        <div className="progress-bar" aria-hidden="true">
-          <span style={{ width: `${progress}%` }} />
-        </div>
+        <h2>
+          {isFollowUp ? 'Follow-up question' : `Question ${currentIndex} of ${total}`}
+          <span className="visually-hidden">, {typeLabels[interviewType]}</span>
+        </h2>
+        <ol className="punch-row" aria-label={`${Math.round(progress)}% of questions reached`}>
+          {Array.from({ length: total }, (_, index) => (
+            <li
+              key={index}
+              className={`punch-hole ${index < currentIndex - 1 ? 'is-punched' : ''} ${index === currentIndex - 1 ? 'is-current' : ''}`}
+            />
+          ))}
+        </ol>
       </header>
 
       <article className="question-card slide-up">
@@ -212,13 +217,13 @@ export default function QuestionView({
             onClick={() => void handleVoiceToggle()}
             disabled={isLoading}
           >
-            {isSupported ? `Voice: ${isListening ? 'On' : 'Off'}` : 'Voice: Unavailable'}
+            {isSupported ? (isListening ? 'Stop speaking' : 'Answer by voice') : 'Voice unavailable'}
           </button>
 
           {isSupported && permissionState === 'granted' ? (
             <div className="mic-status" aria-live="polite">
               <span className={`mic-status-dot ${isListening ? 'mic-status-dot-active' : ''}`} />
-              <span className="mic-status-label">{isListening ? 'Listening' : 'Mic Ready'}</span>
+              <span className="mic-status-label">{isListening ? 'Listening' : 'Mic ready'}</span>
               <span className="mic-level-track" aria-hidden="true">
                 <span
                   className={`mic-level-fill ${isListening ? 'mic-level-fill-active' : ''}`}
@@ -227,12 +232,12 @@ export default function QuestionView({
               </span>
             </div>
           ) : (
-            <p className="voice-toggle-hint">Turn voice on to allow speech-to-text for your answer.</p>
+            <p className="voice-toggle-hint">Speak your answer and it is typed for you. Needs microphone access.</p>
           )}
         </div>
 
         <label htmlFor="answer-input" className="summary-label">
-          Your Answer
+          Your answer
         </label>
         <div className="answer-area-wrap">
           <textarea
@@ -269,10 +274,10 @@ export default function QuestionView({
               title="Generate spoken audio for this question"
             >
               {isGeneratingAudio
-                ? 'Loading Audio...'
+                ? 'Loading audio…'
                 : isReadingAloud
-                  ? 'Stop Audio'
-                  : 'Read Aloud'}
+                  ? 'Stop audio'
+                  : 'Read question aloud'}
             </button>
             <label className="voice-control">
               <span>Voice</span>
@@ -300,7 +305,7 @@ export default function QuestionView({
             className="button button-primary"
             disabled={isLoading || answer.trim().length === 0}
           >
-            {isLoading ? 'Analyzing...' : 'Submit Answer'}
+            {isLoading ? 'Scoring…' : 'Submit answer'}
           </button>
         </div>
       </form>

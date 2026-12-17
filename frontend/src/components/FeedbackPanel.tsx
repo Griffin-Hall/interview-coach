@@ -20,8 +20,8 @@ export default function FeedbackPanel({
     return (
       <aside className="panel feedback-panel loading-shell">
         <div className="spinner" aria-hidden="true" />
-        <p className="panel-title">Analyzing answer</p>
-        <p className="muted-text">Scoring your answer and writing strengths, gaps and a follow-up question.</p>
+        <p className="panel-title">Scoring your answer</p>
+        <p className="muted-text">Marking the four parts and writing what worked, what was missing and a follow-up.</p>
       </aside>
     );
   }
@@ -29,8 +29,8 @@ export default function FeedbackPanel({
   if (!feedback) {
     return (
       <aside className="panel feedback-panel empty-state">
-        <h3>AI Feedback</h3>
-        <p>Submit an answer to get a score out of 100, strengths, gaps and a follow-up question.</p>
+        <h3>Your debrief prints here</h3>
+        <p>Submit an answer to get a score out of 100, what worked, what was missing and a follow-up question.</p>
       </aside>
     );
   }
@@ -38,8 +38,7 @@ export default function FeedbackPanel({
   return (
     <aside className="panel feedback-panel slide-up">
       <header className="feedback-header">
-        <p className="panel-eyebrow">Analysis</p>
-        <h3>AI Feedback</h3>
+        <h3>Debrief</h3>
       </header>
 
       {feedback.meta?.source === 'fallback' && feedback.meta.message ? (
@@ -51,7 +50,7 @@ export default function FeedbackPanel({
       <ScoreBreakdown overall={feedback.overall} scores={feedback.scores} title="Answer score" />
 
       <section className="feedback-section">
-        <p className="summary-label">Strengths</p>
+        <p className="summary-label">Worked</p>
         <ul className="summary-bullets summary-bullets-positive">
           {feedback.strengths.map((strength, index) => (
             <li key={`strength_${index}`}>{strength}</li>
@@ -60,7 +59,7 @@ export default function FeedbackPanel({
       </section>
 
       <section className="feedback-section">
-        <p className="summary-label">Gaps</p>
+        <p className="summary-label">Missing</p>
         <ul className="summary-bullets summary-bullets-warning">
           {feedback.gaps.map((gap, index) => (
             <li key={`gap_${index}`}>{gap}</li>
@@ -69,16 +68,16 @@ export default function FeedbackPanel({
       </section>
 
       <section className="feedback-section followup-card">
-        <p className="summary-label">Follow-up Question</p>
+        <p className="summary-label">Follow-up question</p>
         <p>{feedback.followUp}</p>
       </section>
 
       <div className="feedback-actions">
         <button type="button" className="button button-secondary" onClick={onAnswerFollowUp}>
-          Answer Follow-up
+          Answer the follow-up
         </button>
         <button type="button" className="button button-primary" onClick={onNextQuestion}>
-          {hasMoreQuestions ? 'Next Question' : 'Finish Interview'}
+          {hasMoreQuestions ? 'Next question' : 'Finish interview'}
         </button>
       </div>
     </aside>

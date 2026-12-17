@@ -57,26 +57,25 @@ export default function SessionSummary({
   };
 
   return (
-    <section className="summary-layout fade-in">
-      <div className="summary-header panel">
-        <div>
-          <p className="panel-eyebrow">Session Summary</p>
+    <section className="summary-layout fade-in" data-track={session.type}>
+      <div className="summary-header">
+        <div className="toolbar-title">
+          <span className="track-chip">{formatSessionDate(session.createdAt)}</span>
           <h2 className="panel-title">{session.customRoleLabel || formatInterviewType(session.type)}</h2>
-          <p className="muted-text">{formatSessionDate(session.createdAt)}</p>
         </div>
 
         <div className="action-row">
           <button type="button" className="button button-secondary" onClick={onBackHome}>
-            Back to Modes
+            Back to start
           </button>
           <button type="button" className="button button-secondary" onClick={onViewHistory}>
-            View History
+            History
           </button>
           <button type="button" className="button button-secondary" onClick={handleCopySummary}>
-            Copy Summary
+            Copy as Markdown
           </button>
           <button type="button" className="button button-primary" onClick={onNewInterview}>
-            New Interview
+            New interview
           </button>
         </div>
 
@@ -93,12 +92,12 @@ export default function SessionSummary({
       </div>
 
       <div className="summary-metrics grid-3">
-        <article className="panel panel-soft metric-card">
-          <p className="metric-label">Questions Answered</p>
+        <article className="metric-card">
+          <p className="metric-label">Questions answered</p>
           <p className="metric-value">{stats.questionsAnswered}</p>
         </article>
-        <article className="panel panel-soft metric-card">
-          <p className="metric-label">Focus Next</p>
+        <article className="metric-card">
+          <p className="metric-label">Focus next</p>
           <p className="metric-value">
             {stats.weakestCriterion ? criterionLabels[stats.weakestCriterion] : 'Not scored'}
           </p>
@@ -108,8 +107,8 @@ export default function SessionSummary({
               : 'This session was saved before scoring was added.'}
           </p>
         </article>
-        <article className="panel panel-soft metric-card">
-          <p className="metric-label">Time Spent</p>
+        <article className="metric-card">
+          <p className="metric-label">Time spent</p>
           <p className="metric-value">{formatDuration(stats.timeSpentSeconds)}</p>
         </article>
       </div>
@@ -143,7 +142,7 @@ export default function SessionSummary({
             <article key={`${exchange.questionId}_${index}`} className="panel summary-item">
               <header className="summary-item-header">
                 <div className="summary-item-title-row">
-                  <p className="panel-eyebrow">Question {index + 1}</p>
+                  <p className="summary-label">Question {index + 1}</p>
                   {typeof exchange.overall === 'number' ? (
                     <span className={`question-score score-tag-${scoreTone(exchange.overall)}`}>
                       {exchange.overall}/100
@@ -154,13 +153,13 @@ export default function SessionSummary({
               </header>
 
               <section className="summary-answer-block">
-                <p className="summary-label">Your Answer</p>
+                <p className="summary-label">Your answer</p>
                 <p className="summary-answer-text">{exchange.userAnswer}</p>
               </section>
 
               <section className="summary-feedback-grid">
                 <div>
-                  <p className="summary-label">Strengths</p>
+                  <p className="summary-label">Worked</p>
                   <ul className="summary-bullets summary-bullets-positive">
                     {exchange.aiStrengths.map((strength, strengthIndex) => (
                       <li key={`${exchange.questionId}_strength_${strengthIndex}`}>{strength}</li>
@@ -169,7 +168,7 @@ export default function SessionSummary({
                 </div>
 
                 <div>
-                  <p className="summary-label">Gaps</p>
+                  <p className="summary-label">Missing</p>
                   <ul className="summary-bullets summary-bullets-warning">
                     {exchange.aiGaps.map((gap, gapIndex) => (
                       <li key={`${exchange.questionId}_gap_${gapIndex}`}>{gap}</li>
@@ -179,7 +178,7 @@ export default function SessionSummary({
               </section>
 
               <section className="summary-followup">
-                <p className="summary-label">Follow-up Question</p>
+                <p className="summary-label">Follow-up question</p>
                 <p>{exchange.aiFollowUp}</p>
               </section>
             </article>

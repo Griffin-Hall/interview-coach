@@ -14,7 +14,7 @@ import {
   fetchSpeechVoices,
   generateSpeechAudio
 } from '../services/api';
-import { formatDuration } from '../utils/session';
+import { formatDuration, interviewTypeLongLabels } from '../utils/session';
 import FeedbackPanel from './FeedbackPanel';
 import QuestionView from './QuestionView';
 
@@ -454,25 +454,25 @@ export default function InterviewSessionComponent({
   };
 
   return (
-    <section className="interview-shell fade-in">
-      <header className="panel interview-toolbar">
-        <div>
-          <p className="panel-eyebrow">Interview Workspace</p>
+    <section className="interview-shell fade-in" data-track={type}>
+      <header className="interview-toolbar">
+        <div className="toolbar-title">
+          <span className="track-chip">{interviewTypeLongLabels[type]}</span>
           <h2 className="panel-title">
-            {type === 'custom' && customRoleLabel ? `${customRoleLabel} Interview` : 'Live Coaching Session'}
+            {type === 'custom' && customRoleLabel ? `${customRoleLabel} interview` : 'Practice interview'}
           </h2>
         </div>
 
         <div className="action-row">
           <button type="button" className="button button-secondary" onClick={handleExitToHomeClick}>
-            Exit to Home
+            Exit
           </button>
           <button
             type="button"
             className="button button-secondary"
             onClick={() => setShowSessionStats((previous) => !previous)}
           >
-            {showSessionStats ? 'Hide Session Stats' : 'View Session Stats'}
+            {showSessionStats ? 'Hide stats' : 'Session stats'}
           </button>
           <button
             type="button"
@@ -480,10 +480,10 @@ export default function InterviewSessionComponent({
             onClick={handleEndSessionClick}
             disabled={isAnalyzing}
           >
-            End Session / Summary
+            End and see summary
           </button>
-          <button type="button" className="button button-primary" onClick={handleNewInterviewClick}>
-            New Interview
+          <button type="button" className="button button-ghost" onClick={handleNewInterviewClick}>
+            New interview
           </button>
         </div>
       </header>
@@ -495,7 +495,7 @@ export default function InterviewSessionComponent({
           {isQuestionLoading && !presentedQuestion ? (
             <article className="panel loading-shell">
               <div className="spinner" aria-hidden="true" />
-              <p className="muted-text">Loading next question...</p>
+              <p className="muted-text">Loading the next question…</p>
             </article>
           ) : null}
 
@@ -522,26 +522,24 @@ export default function InterviewSessionComponent({
 
         <aside className="side-column">
           {showSessionStats ? (
-            <section className="panel panel-soft session-live-stats">
-              <p className="panel-eyebrow">Current Run</p>
-              <h3 className="panel-title">Session Stats</h3>
+            <section className="session-live-stats" aria-label="Session stats">
               <div className="stats-row">
                 <div className="metric-chip">
-                  <span className="metric-label">Questions Asked</span>
+                  <span className="metric-label">Questions asked</span>
                   <span className="metric-value">{questionsAskedCount}</span>
                 </div>
                 <div className="metric-chip">
-                  <span className="metric-label">Answers Analyzed</span>
+                  <span className="metric-label">Answers scored</span>
                   <span className="metric-value">{answersAnalyzedCount}</span>
                 </div>
               </div>
               <div className="stats-row">
                 <div className="metric-chip">
-                  <span className="metric-label">Average Score</span>
+                  <span className="metric-label">Average score</span>
                   <span className="metric-value">{sessionScore === null ? '–' : `${sessionScore}/100`}</span>
                 </div>
                 <div className="metric-chip">
-                  <span className="metric-label">Time Spent</span>
+                  <span className="metric-label">Time spent</span>
                   <span className="metric-value">{formatDuration(elapsedSeconds)}</span>
                 </div>
               </div>

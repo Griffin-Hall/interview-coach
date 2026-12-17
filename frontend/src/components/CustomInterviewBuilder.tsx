@@ -88,15 +88,9 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
   };
 
   return (
-    <section className="panel panel-soft custom-builder">
-      <p className="panel-eyebrow">Custom</p>
-      <h3 className="panel-title">Role-Specific Interview</h3>
-      <p className="muted-text">
-        Paste a job description or describe a role, and AI will generate targeted interview questions.
-      </p>
-
+    <section className="panel custom-builder" aria-label="Interview for a specific role">
       <label className="summary-label" htmlFor="custom-job-description">
-        Job Description
+        Job description
       </label>
       <textarea
         id="custom-job-description"
@@ -119,7 +113,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
           onClick={() => fileInputRef.current?.click()}
           disabled={isGenerating}
         >
-          Import JD File
+          Import a text file
         </button>
         <button
           type="button"
@@ -127,20 +121,21 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
           onClick={() => void createCustomInterview('job_description', jobDescription)}
           disabled={isGenerating}
         >
-          {isGenerating ? 'Generating...' : 'Start from Custom'}
+          {isGenerating ? 'Writing your questions…' : 'Start this interview'}
         </button>
       </div>
 
-      <div className="action-row">
+      <p className="custom-alt">
+        No posting to hand?{' '}
         <button
           type="button"
-          className="button button-secondary"
+          className="text-button"
           onClick={() => setIsRoleFlyoutOpen(true)}
           disabled={isGenerating}
         >
-          Describe Role
+          Describe the role in your own words
         </button>
-      </div>
+      </p>
 
       <input
         ref={fileInputRef}
@@ -157,10 +152,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
         <div className="flyout-overlay" role="dialog" aria-modal="true" aria-label="Describe role">
           <div className="flyout-panel slide-up">
             <header className="flyout-header">
-              <div>
-                <p className="panel-eyebrow">Describe Role</p>
-                <h3 className="panel-title">Create Questions from Role Prompt</h3>
-              </div>
+              <h3 className="panel-title">Describe the role</h3>
               <button
                 type="button"
                 className="button button-ghost"
@@ -176,7 +168,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
             </p>
 
             <label className="summary-label" htmlFor="role-description-input">
-              Role Description
+              Role description
             </label>
             <textarea
               id="role-description-input"
@@ -199,7 +191,7 @@ export default function CustomInterviewBuilder({ onStartCustom }: CustomIntervie
                 onClick={() => void createCustomInterview('role_prompt', roleDescription)}
                 disabled={isGenerating}
               >
-                {isGenerating ? 'Generating...' : 'Generate Questions'}
+                {isGenerating ? 'Writing your questions…' : 'Write my questions'}
               </button>
             </div>
           </div>

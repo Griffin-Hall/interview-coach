@@ -5,6 +5,7 @@ import InterviewSessionComponent, {
   type InterviewSessionResult
 } from './components/InterviewSession';
 import InterviewTypeSelector from './components/InterviewTypeSelector';
+import SampleDebrief from './components/SampleDebrief';
 import SessionSummary from './components/SessionSummary';
 import VisitStatsWidget from './components/VisitStatsWidget';
 import { fetchCategories } from './services/api';
@@ -16,7 +17,8 @@ import {
   interviewTypeLabels,
   interviewTypeLongLabels,
   loadSessionHistory,
-  saveSessionHistory
+  saveSessionHistory,
+  scoreTone
 } from './utils/session';
 import './index.css';
 
@@ -69,11 +71,8 @@ function App() {
     }
   };
 
-  const handleStartInterview = () => {
-    if (!selectedType) {
-      return;
-    }
-
+  const handleStartInterview = (type: InterviewType) => {
+    setSelectedType(type);
     setCustomInterviewConfig(null);
     setInterviewKey((previous) => previous + 1);
     setCurrentView('interview');
@@ -166,88 +165,88 @@ function App() {
     return entries
       .filter(([, count]) => count > 0)
       .map(([type, count]) => `${count} ${interviewTypeLabels[type]}`)
-      .join(' | ');
+      .join(' · ');
   }, [visitStats.perType]);
 
   const recentSessions = useMemo(() => sessionHistory.slice(0, 4), [sessionHistory]);
 
-  const renderHomeView = () => {
-    if (isLoading) {
-      return (
-        <section className="panel loading-shell fade-in">
-          <div className="spinner" aria-hidden="true" />
-          <p className="muted-text">Loading interview modes...</p>
-        </section>
-      );
-    }
+  const focusCustomBuilder = () => {
+    const field = document.getElementById('custom-job-description');
+    field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    field?.focus({ preventScroll: true });
+  };
 
-    if (error) {
-      return (
-        <section className="panel empty-state fade-in">
-          <h3>{error}</h3>
-          <button type="button" className="button button-primary" onClick={loadCategories}>
-            Retry
-          </button>
-        </section>
-      );
-    }
-
-    return (
-      <div className="home-grid">
+  const renderHomeView = () => (
+    <div className="lobby fade-in">
+      <section className="lobby-hero">
         <InterviewTypeSelector
           categories={categories}
           selectedType={selectedType}
+          isLoading={isLoading}
+          error={error}
+          onRetry={loadCategories}
           onSelect={setSelectedType}
           onStart={handleStartInterview}
+          onChooseCustom={focusCustomBuilder}
         />
+      </section>
 
-        <aside className="home-secondary">
+      <section className="lobby-section custom-desk" aria-labelledby="custom-desk-heading">
+        <div className="section-intro">
+          <h2 id="custom-desk-heading">Practising for one specific job?</h2>
+          <p>
+            Paste the job posting, or describe the role in a sentence. You get six questions written
+            for that job, scored the same way.
+          </p>
+        </div>
+        <CustomInterviewBuilder onStartCustom={handleStartCustomInterview} />
+      </section>
+
+      <SampleDebrief />
+
+      <section className="lobby-section visitor-log" aria-labelledby="visitor-log-heading">
+        <div className="section-intro">
+          <h2 id="visitor-log-heading">Visitor log</h2>
+          <p>Finished interviews are saved in this browser, newest first, so you can see your scores move.</p>
           <VisitStatsWidget stats={visitStats} />
-          <CustomInterviewBuilder onStartCustom={handleStartCustomInterview} />
+        </div>
 
-          <section className="panel panel-soft">
-            <p className="panel-eyebrow">History Snapshot</p>
-            <h3 className="panel-title">Recent Interviews</h3>
-            {recentSessions.length === 0 ? (
-              <p className="muted-text">No interviews yet. Finished interviews are saved in this browser.</p>
-            ) : (
-              <div className="mini-session-list">
-                {recentSessions.map((session) => (
-                  <button
-                    key={session.id}
-                    type="button"
-                    className="mini-session-card"
-                    onClick={() => openSessionSummary(session)}
-                  >
-                    <span>{session.customRoleLabel || interviewTypeLabels[session.type]}</span>
-                    <span>
-                      {(() => {
-                        const average = calculateSessionRunStats(session).averageScore;
-                        return average === null
-                          ? `${session.exchanges.length} answers`
-                          : `${average}/100 · ${session.exchanges.length} answers`;
-                      })()}
-                    </span>
-                    <span>{formatSessionDate(session.updatedAt || session.createdAt)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="action-row action-row-compact">
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setCurrentView('history')}
-              >
-                Open Full History
-              </button>
-            </div>
-          </section>
-        </aside>
-      </div>
-    );
-  };
+        <div className="log-sheet">
+          {recentSessions.length === 0 ? (
+            <p className="log-empty">No visits yet. Your first finished interview will be logged here.</p>
+          ) : (
+            <ol className="log-rows">
+              {recentSessions.map((session) => {
+                const average = calculateSessionRunStats(session).averageScore;
+                return (
+                  <li key={session.id}>
+                    <button
+                      type="button"
+                      className="log-row"
+                      data-track={session.type}
+                      onClick={() => openSessionSummary(session)}
+                    >
+                      <span className="log-date">{formatSessionDate(session.updatedAt || session.createdAt)}</span>
+                      <span className="log-track">{session.customRoleLabel || interviewTypeLongLabels[session.type]}</span>
+                      <span className="log-answers">
+                        {session.exchanges.length} answer{session.exchanges.length === 1 ? '' : 's'}
+                      </span>
+                      <span className={`log-score ${average === null ? '' : `score-${scoreTone(average)}`}`}>
+                        {average === null ? 'Not scored' : `${average}/100`}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <button type="button" className="button button-secondary" onClick={() => setCurrentView('history')}>
+            Open full history
+          </button>
+        </div>
+      </section>
+    </div>
+  );
 
   const renderView = () => {
     switch (currentView) {
@@ -339,42 +338,44 @@ function App() {
 
   return (
     <div className="app-shell">
-      <div className="bg-orb bg-orb-one" aria-hidden="true" />
-      <div className="bg-orb bg-orb-two" aria-hidden="true" />
-
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <header className="app-header">
         <div className="app-header-inner">
           <button type="button" className="brand" onClick={() => setCurrentView('home')}>
-            <span className="brand-kicker">AI Interview Coach</span>
-            <span className="brand-title">Practise interviews, get scored feedback</span>
+            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="5" y="3" width="22" height="26" rx="4" />
+              <rect x="12" y="6.5" width="8" height="2.5" rx="1.25" className="brand-mark-slot" />
+              <rect x="5" y="12" width="22" height="5" className="brand-mark-strip" />
+            </svg>
+            <span className="brand-title">AI Interview Coach</span>
           </button>
 
-          <div className="header-right">
+          <nav className="header-right" aria-label="Main">
             <p className="header-stats">
-              This visit: {visitStats.answersAnalyzed} answered
-              {sessionTypeBreakdown ? ` | ${sessionTypeBreakdown}` : ''}
+              This visit: <strong>{visitStats.answersAnalyzed}</strong> answered
+              {sessionTypeBreakdown ? <span className="header-stats-detail"> · {sessionTypeBreakdown}</span> : null}
             </p>
-
-            <div className="action-row action-row-compact">
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setCurrentView('history')}
-              >
-                History
-              </button>
-              <button type="button" className="button button-primary" onClick={handleNewInterview}>
-                New Interview
-              </button>
-            </div>
-          </div>
+            <button
+              type="button"
+              className="button button-ghost"
+              aria-current={currentView === 'history' ? 'page' : undefined}
+              onClick={() => setCurrentView('history')}
+            >
+              History
+            </button>
+            <button type="button" className="button button-primary" onClick={handleNewInterview}>
+              New interview
+            </button>
+          </nav>
         </div>
       </header>
 
-      <main className="layout-frame">{renderView()}</main>
+      <main id="main" className="layout-frame">{renderView()}</main>
 
       <footer className="app-footer">
-        <p>Your answers and history are saved in this browser only.</p>
+        <p>Built by Griffin Hall. Your answers and history are saved in this browser only.</p>
         {historySaveFailed ? (
           <p>This browser is blocking storage, so history will be lost when you close the tab.</p>
         ) : null}
