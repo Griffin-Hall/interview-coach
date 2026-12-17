@@ -14,18 +14,23 @@ test('practise a question, retry it, and find the session in history', async ({ 
   await answerBox.fill('I would just try my best and stay positive about it, honestly.');
   await page.getByRole('button', { name: 'Submit answer' }).click();
 
-  const debrief = page.locator('.feedback-panel');
-  await expect(debrief.getByRole('heading', { name: 'Debrief' })).toBeVisible();
-  await expect(debrief.getByText('/100').first()).toBeVisible();
-  await expect(debrief.getByText('Delivery')).toBeVisible();
+  // The debrief opens as a modal that must be acted on before continuing.
+  const debrief = page.getByRole('dialog', { name: 'Debrief' });
+  await expect(debrief).toBeVisible();
+  await expect(debrief.getByText('Fix next')).toBeVisible();
+  await expect(debrief.getByText(/words ·/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(debrief).toBeVisible();
 
   // Retry the same question with a stronger answer and see before/after.
-  await page.getByRole('button', { name: 'Try this question again' }).click();
+  await debrief.getByRole('button', { name: 'Try again' }).click();
+  await expect(debrief).toBeHidden();
   await expect(page.getByText(/Attempt 2 · last score \d+\/100/)).toBeVisible();
   await answerBox.fill(STRONG_ANSWER);
   await page.getByRole('button', { name: 'Submit answer' }).click();
   await expect(page.getByLabel('Compared with your last attempt')).toBeVisible();
-  await expect(page.getByLabel('Compared with your last attempt')).toContainText('points');
+  await expect(page.getByLabel('Compared with your last attempt')).toContainText('last try');
+  await page.getByRole('dialog', { name: 'Debrief' }).getByRole('button', { name: 'Next question' }).click();
 
   await page.getByRole('button', { name: 'End and see summary' }).click();
   await expect(page.getByText('Session average')).toBeVisible();

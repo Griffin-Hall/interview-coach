@@ -1828,6 +1828,146 @@ select {
   margin-left: auto;
 }
 
+.debrief-dialog {
+  --fg: var(--card-ink);
+  --fg-muted: var(--card-muted);
+  --line: var(--card-rule);
+  --sunk: var(--card-sunk);
+  --good-fg: var(--good);
+  --ok-fg: var(--ok);
+  --low-fg: var(--low);
+  color-scheme: light;
+  /* Tailwind's reset zeroes margins; native dialogs centre with margin: auto. */
+  margin: auto;
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  --dialog-pad: 22px;
+  padding: 26px 26px var(--dialog-pad);
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: var(--shadow-card);
+}
+
+.debrief-dialog[open] {
+  display: grid;
+  gap: 16px;
+  animation: debrief-in 360ms var(--ease-out) both;
+}
+
+.debrief-dialog::backdrop {
+  background: rgb(8 10 13 / 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.debrief-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--card-rule);
+}
+
+.debrief-head h3 {
+  flex-basis: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.debrief-head h3:focus {
+  outline: none;
+}
+
+.debrief-score {
+  font-family: var(--mono);
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.criteria-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criteria-chips li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--sunk);
+  font-size: 13px;
+}
+
+.criteria-chips strong {
+  font-family: var(--mono);
+  font-size: 16px;
+}
+
+.criteria-chips em {
+  font-style: normal;
+  font-size: 13px;
+}
+
+.criteria-chips .chip-low {
+  background: #fbe1da;
+}
+
+.criteria-chips .chip-ok {
+  background: #f8ead2;
+}
+
+.debrief-block {
+  display: grid;
+  gap: 6px;
+}
+
+.debrief-block h4 {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.debrief-delivery {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.debrief-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--dialog-pad));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: calc(-1 * var(--dialog-pad));
+  padding: 14px 0 var(--dialog-pad);
+  border-top: 1px solid var(--card-rule);
+  background: var(--card);
+}
+
+.debrief-actions .button-primary {
+  margin-left: auto;
+}
+
+@keyframes debrief-in {
+  from {
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
 /* Progress chart (single series on card stock) */
 .progress-chart {
   display: grid;
@@ -2142,9 +2282,24 @@ select {
     grid-template-columns: 1fr;
   }
 
+  .criteria-chips,
   .delivery-stats,
   .criteria-progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .debrief-dialog {
+    --dialog-pad: 16px;
+    padding: 20px 18px var(--dialog-pad);
+  }
+
+  .debrief-actions .button {
+    flex: 1 1 calc(50% - 5px);
+  }
+
+  .debrief-actions .button-primary {
+    flex-basis: 100%;
+    order: -1;
   }
 
   .delivery-stats div:nth-child(3) {
