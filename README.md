@@ -1,9 +1,24 @@
 # AI Interview Coach
 
-AI-powered interview practice platform with a React frontend and Express backend.
+**Live: [griffin-hall.github.io/interview-coach](https://griffin-hall.github.io/interview-coach/)** · **[Watch the 73-second demo](docs/demo.mp4)**
+
+![AI Interview Coach home page](docs/home.png)
+
+- Practice interview questions for customer support, technical support or behavioral roles, or paste a job posting for role-specific questions. Answer by typing or speaking.
+- Every answer gets a score out of 100 on structure, specifics, impact and relevance, plus a short debrief: what to fix next, what to keep and the follow-up an interviewer would ask.
+- Retry a question to see how much you improved, get a stronger rewrite of your answer, and track your scores over time. History stays in your browser.
+
+![Debrief after an answer](docs/debrief.png)
+
+## Features
+- Hands-free mode: questions are read aloud and the mic opens when the reading ends
+- Speech-to-text in every browser (live in Chrome, Edge and Safari; recorded and transcribed elsewhere)
+- Delivery stats: word count, pace, filler words and a 2-minute answer timer
+- Progress chart, session summary and export to PDF or Markdown
+- Safeguards for the OpenAI key: rate limits, daily spending caps, and the key stays on the server
 
 ## Tech Stack
-- Frontend: React 19, TypeScript, Vite, Tailwind CSS
+- Frontend: React 19, TypeScript, Vite, plain CSS
 - Backend: Node.js, Express, TypeScript
 - Deployment: GitHub Pages (frontend) + Render (backend)
 
