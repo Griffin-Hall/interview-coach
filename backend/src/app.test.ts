@@ -39,6 +39,13 @@ const WEAK_ANSWER = 'I would just try my best to help them out and be nice about
 const QUESTION =
   'A customer is frustrated because they received the wrong order for the third time. How would you handle this situation?';
 
+/** Loose shape of analysis responses in these tests. */
+type AnalysisBody = {
+  scores: Record<string, number>;
+  overall: number;
+  meta: { source: string; message?: string };
+};
+
 const post = (path: string, body: unknown) =>
   realFetch(`${base}${path}`, {
     method: 'POST',
@@ -95,12 +102,12 @@ describe('daily AI cap', () => {
     process.env.AI_DAILY_LIMIT = '1';
     fakeOpenAI({ structure: 4, specificity: 4, impact: 4, relevance: 4 });
 
-    const first = await (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).json();
+    const first = (await (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).json()) as AnalysisBody;
     assert.equal(first.meta.source, 'llm');
 
-    const second = await (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).json();
+    const second = (await (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).json()) as AnalysisBody;
     assert.equal(second.meta.source, 'fallback');
-    assert.match(second.meta.message, /limit/i);
+    assert.match(second.meta.message ?? '', /limit/i);
     assert.equal(openAICalls, 1);
     assert.equal(typeof second.overall, 'number');
   });
@@ -117,7 +124,7 @@ describe('scoring', () => {
   test('AI scores are clamped to 1-5 and the overall is computed by the server', async () => {
     process.env.OPENAI_API_KEY = 'test-key';
     fakeOpenAI({ structure: 9, specificity: 4, impact: 0, relevance: 3 });
-    const body = await (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).json();
+    const body = (await (await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })).json()) as AnalysisBody;
     assert.deepEqual(body.scores, { structure: 5, specificity: 4, impact: 1, relevance: 3 });
     assert.equal(body.overall, 65);
   });
