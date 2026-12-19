@@ -59,7 +59,7 @@ Backend (`backend/.env`):
 PORT=3001
 CORS_ALLOWED_ORIGIN=http://localhost:5173
 OPENAI_API_KEY=
-OPENAI_MODEL=gpt-4o-mini
+OPENAI_MODEL=gpt-6-luna
 # Optional daily caps on calls that use the OpenAI key (defaults shown)
 AI_DAILY_LIMIT=300
 TTS_DAILY_LIMIT=100
@@ -96,7 +96,7 @@ App URL: `http://localhost:5173`
 - `NODE_ENV=production`
 - `CORS_ALLOWED_ORIGIN=https://griffin-hall.github.io`
 - `OPENAI_API_KEY=<your-key>`
-- `OPENAI_MODEL=gpt-4o-mini` (optional override)
+- `OPENAI_MODEL=gpt-6-luna` (optional override)
 4. Deploy and copy the service URL, for example:
 - `https://interview-coach-api.onrender.com`
 
@@ -110,7 +110,7 @@ App URL: `http://localhost:5173`
 - `https://griffin-hall.github.io/interview-coach/`
 
 ## OpenAI Behavior
-- If `OPENAI_API_KEY` is set, the backend asks OpenAI to analyze answers and score them.
+- If `OPENAI_API_KEY` is set, the backend asks OpenAI (`gpt-6-luna` by default, with `reasoning_effort` set to `none`) to analyze answers and score them.
 - Each answer is scored 1-5 on four criteria (structure, specifics, impact, relevance). The server, not the model, turns these into an overall score out of 100.
 - Output is validated against `{ scores, strengths, gaps, followUp }`; scores are clamped to 1-5.
 - If OpenAI fails, or the daily cap is reached, the backend falls back to built-in rule-based coaching and scoring.

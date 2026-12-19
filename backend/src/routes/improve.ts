@@ -3,7 +3,9 @@ import { consumeAICall } from '../utils/aiBudget';
 
 const router = Router();
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
+/** GPT-6 Luna defaults to medium reasoning; none keeps GPT-4.x-style latency and allows temperature. */
+const DEFAULT_REASONING_EFFORT = 'none';
 const MAX_QUESTION_CHARS = 600;
 const MAX_ANSWER_CHARS = 4000;
 const MIN_ANSWER_CHARS = 20;
@@ -61,6 +63,7 @@ router.post('/', async (req: Request, res: Response) => {
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL,
         temperature: 0.4,
+        reasoning_effort: DEFAULT_REASONING_EFFORT,
         messages: [
           {
             role: 'system',

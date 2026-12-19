@@ -3,7 +3,7 @@ import { consumeAICall } from '../utils/aiBudget';
 
 const router = Router();
 const OPENAI_TRANSCRIBE_URL = 'https://api.openai.com/v1/audio/transcriptions';
-const DEFAULT_TRANSCRIBE_MODEL = 'gpt-4o-mini-transcribe';
+const DEFAULT_TRANSCRIBE_MODEL = 'gpt-transcribe';
 /** Roughly 4-5 minutes of compressed speech; answers are capped well below that. */
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
 
@@ -44,7 +44,8 @@ router.post(
       const form = new FormData();
       form.append('file', new Blob([new Uint8Array(req.body)], { type: mimeType }), `answer.${extension}`);
       form.append('model', process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || DEFAULT_TRANSCRIBE_MODEL);
-      form.append('language', 'en');
+      // gpt-transcribe uses languages[] instead of the legacy language field.
+      form.append('languages[]', 'en');
       form.append('response_format', 'json');
 
       const response = await fetch(OPENAI_TRANSCRIBE_URL, {

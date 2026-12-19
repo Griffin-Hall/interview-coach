@@ -6,7 +6,9 @@ import {
 import { consumeAICall } from '../utils/aiBudget';
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
+/** GPT-6 Luna defaults to medium reasoning; none keeps GPT-4.x-style latency and allows temperature. */
+const DEFAULT_REASONING_EFFORT = 'none';
 
 const questionGenerationSchema = {
   type: 'object',
@@ -55,6 +57,7 @@ interface OpenAIChatCompletionResponse {
 interface OpenAIChatCompletionRequest {
   model: string;
   temperature: number;
+  reasoning_effort: 'none';
   messages: Array<{
     role: 'system' | 'user';
     content: string;
@@ -108,6 +111,7 @@ export async function generateCustomQuestions(
   const requestBody: OpenAIChatCompletionRequest = {
     model,
     temperature: 0.35,
+    reasoning_effort: DEFAULT_REASONING_EFFORT,
     messages: [
       {
         role: 'system',

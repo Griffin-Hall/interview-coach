@@ -70,6 +70,8 @@ beforeEach(() => {
   openAICalls = 0;
   globalThis.fetch = realFetch;
   delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_MODEL;
+  delete process.env.OPENAI_TRANSCRIBE_MODEL;
   delete process.env.AI_DAILY_LIMIT;
   delete process.env.TTS_DAILY_LIMIT;
   delete process.env.TRANSCRIBE_DAILY_LIMIT;
@@ -168,6 +170,71 @@ describe('question sessions', () => {
   });
 });
 
+describe('OpenAI request compatibility', () => {
+  test('chat calls use gpt-6-luna, reasoning_effort none, and strict json_schema', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).startsWith('https://api.openai.com')) {
+        openAICalls++;
+        bodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+        const url = String(input);
+        if (url.includes('/chat/completions')) {
+          const last = bodies[bodies.length - 1];
+          const schemaName = (last.response_format as { json_schema?: { name?: string } } | undefined)?.json_schema
+            ?.name;
+          const content =
+            schemaName === 'custom_interview_questions'
+              ? JSON.stringify({
+                  roleLabel: 'Support Lead',
+                  questions: [
+                    { text: 'Walk me through a difficult customer escalation you owned.', tags: ['ownership'] },
+                    { text: 'How do you decide which tickets to handle first?', tags: ['prioritization'] },
+                    { text: 'Tell me about a process you improved for the support team.', tags: ['process'] },
+                    { text: 'Describe a time you coached someone through a hard case.', tags: ['coaching'] },
+                    { text: 'How would you explain a technical issue to a customer?', tags: ['communication'] }
+                  ]
+                })
+              : schemaName === 'improved_answer'
+                ? JSON.stringify({ improvedAnswer: 'A stronger answer.', changes: ['Added a result.', 'Clearer order.'] })
+                : JSON.stringify({
+                    scores: { structure: 4, specificity: 4, impact: 4, relevance: 4 },
+                    strengths: ['Clear opening.', 'Named the customer impact.'],
+                    gaps: ['No metric.', 'Skipped the result.'],
+                    followUp: 'What changed afterwards?'
+                  });
+          return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+        }
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+
+    const analysis = (await (
+      await post('/api/analyze-answer', { question: QUESTION, answer: STRONG_ANSWER, interviewType: 'cs_ops' })
+    ).json()) as AnalysisBody;
+    assert.equal(analysis.meta.source, 'llm');
+    const custom = (await (
+      await post('/api/questions/custom', {
+        mode: 'job_description',
+        input: 'Support lead who owns escalations, coaching, and queue health for a SaaS product.',
+        questionCount: 5
+      })
+    ).json()) as { meta?: { source?: string } };
+    assert.equal(custom.meta?.source, 'llm');
+    assert.equal((await post('/api/improve-answer', { question: QUESTION, answer: WEAK_ANSWER })).status, 200);
+
+    assert.equal(bodies.length, 3);
+    for (const body of bodies) {
+      assert.equal(body.model, 'gpt-6-luna');
+      assert.equal(body.reasoning_effort, 'none');
+      assert.equal(typeof body.temperature, 'number');
+      const format = body.response_format as { type?: string; json_schema?: { strict?: boolean } };
+      assert.equal(format.type, 'json_schema');
+      assert.equal(format.json_schema?.strict, true);
+    }
+  });
+});
+
 describe('rate limits', () => {
   test('a single visitor is slowed down after 30 analyses in 10 minutes', async () => {
     let last = 0;
@@ -221,6 +288,26 @@ describe('transcription', () => {
     const res = await sendAudio(new Uint8Array([1, 2, 3, 4]));
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { text: 'I fixed the import template.' });
+  });
+
+  test('sends gpt-transcribe with languages rather than the retired language field', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    let form: FormData | undefined;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).startsWith('https://api.openai.com')) {
+        openAICalls++;
+        form = init?.body as FormData;
+        return new Response(JSON.stringify({ text: 'Hello there.' }), { status: 200 });
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+
+    const res = await sendAudio(new Uint8Array([1, 2, 3, 4]));
+    assert.equal(res.status, 200);
+    assert.equal(form?.get('model'), 'gpt-transcribe');
+    assert.equal(form?.get('languages[]'), 'en');
+    assert.equal(form?.get('language'), null);
+    assert.equal(form?.get('response_format'), 'json');
   });
 
   test('rejects non-audio and oversized uploads before calling OpenAI', async () => {
